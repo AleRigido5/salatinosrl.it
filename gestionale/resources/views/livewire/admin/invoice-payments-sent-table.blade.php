@@ -420,7 +420,7 @@ use App\Models\InstallmentTransaction;
                     </div>
                 @empty
                     <div class="px-3 py-2 text-sm text-gray-400 text-center">
-                        @if(strlen($closeInvoiceSearch) >= 2)
+                        @if(strlen($closeInvoiceSearch) >= 1)
                             Nessuna nota di credito trovata
                         @else
                             Digita almeno 2 caratteri

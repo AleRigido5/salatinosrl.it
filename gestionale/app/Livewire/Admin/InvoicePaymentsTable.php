@@ -410,7 +410,7 @@ class InvoicePaymentsTable extends Component
     {
         $this->closeInvoiceError = '';
         
-        if (strlen($this->closeInvoiceSearch) < 2) {
+        if (strlen(trim($this->closeInvoiceSearch)) < 1) {
             $this->creditNoteResults = new Collection();
             return;
         }
@@ -437,6 +437,7 @@ class InvoicePaymentsTable extends Component
                         ), 0)
                     ');
                 })
+                ->orderByRaw('n_invoice = ? DESC', [trim($this->closeInvoiceSearch)])
                 ->orderBy('n_invoice', 'asc')
                 ->limit(10)
                 ->get();

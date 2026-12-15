@@ -457,14 +457,14 @@
                     </div>
                 @empty
                     <div class="px-3 py-4 text-sm text-gray-400 text-center">
-                        @if(strlen($closeInvoiceSearch) >= 2)
+                        @if(strlen(trim($closeInvoiceSearch)) >= 1)
                             @if($closeInvoiceError)
                                 {{ $closeInvoiceError }}
                             @else
                                 <i class="fas fa-search mr-1"></i> Nessuna nota di credito disponibile
                             @endif
                         @else
-                            <i class="fas fa-keyboard mr-1"></i> Digita almeno 2 caratteri per cercare
+                            <i class="fas fa-keyboard mr-1"></i> Digita il numero
                         @endif
                     </div>
                 @endforelse

@@ -298,7 +298,7 @@ class InvoicePaymentsSentTable extends Component
      */
     public function updatedCloseInvoiceSearch(): void
     {
-        if (strlen(trim($this->closeInvoiceSearch)) < 2) {
+        if (strlen(trim($this->closeInvoiceSearch)) < 1) {
             $this->creditNoteResults = new Collection();
             return;
         }

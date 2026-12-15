@@ -409,15 +409,16 @@ class InvoicePaymentsTable extends Component
     public function updatedCloseInvoiceSearch(): void
     {
         $this->closeInvoiceError = '';
-        
-        if (strlen(trim($this->closeInvoiceSearch)) < 1) {
+        $term = trim($this->closeInvoiceSearch);
+
+        if ($term === '') {
             $this->creditNoteResults = new Collection();
             return;
         }
 
         try {
             $invoice = InvoiceReceived::find($this->closingInvoiceId);
-            
+
             if (!$invoice) {
                 $this->creditNoteResults = new Collection();
                 $this->closeInvoiceError = 'Fattura non trovata';
@@ -425,19 +426,17 @@ class InvoicePaymentsTable extends Component
             }
 
             $this->creditNoteResults = InvoiceReceived::where('type_invoice', 'TD04')
-                ->where('n_invoice', 'like', '%' . $this->closeInvoiceSearch . '%')
+                ->where('n_invoice', 'like', '%' . $term . '%')
                 ->where('id_ownership', $invoice->id_ownership)
                 ->where('id_entities', $invoice->id_entities)
-                ->where(function($q) {
-                    $q->whereRaw('
-                        importo_totale > COALESCE((
-                            SELECT SUM(allocated_amount) 
-                            FROM credit_note_invoice_relations 
-                            WHERE credit_note_id = invoices_received.id
-                        ), 0)
-                    ');
-                })
-                ->orderByRaw('n_invoice = ? DESC', [trim($this->closeInvoiceSearch)])
+                ->whereRaw('
+                    importo_totale > COALESCE((
+                        SELECT SUM(allocated_amount)
+                        FROM credit_note_invoice_relations
+                        WHERE credit_note_id = invoices_received.id
+                    ), 0)
+                ')
+                ->orderByRaw('n_invoice = ? DESC', [$term])
                 ->orderBy('n_invoice', 'asc')
                 ->limit(10)
                 ->get();

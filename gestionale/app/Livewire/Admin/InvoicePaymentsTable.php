@@ -430,7 +430,7 @@ class InvoicePaymentsTable extends Component
                 ->where('id_ownership', $invoice->id_ownership)
                 ->where('id_entities', $invoice->id_entities)
                 ->whereRaw('
-                    importo_totale > COALESCE((
+                    ABS(importo_totale) > COALESCE((
                         SELECT SUM(allocated_amount)
                         FROM credit_note_invoice_relations
                         WHERE credit_note_id = invoices_received.id
@@ -509,7 +509,7 @@ class InvoicePaymentsTable extends Component
                 $usedOnOtherInvoices = CreditNoteInvoiceRelation::where('credit_note_id', $creditNoteId)
                     ->where('invoice_id', '!=', $invoice->id)
                     ->sum('allocated_amount');
-                $remainingOnCreditNote = $creditNote->importo_totale - $usedOnOtherInvoices;
+                $remainingOnCreditNote = abs($creditNote->importo_totale) - $usedOnOtherInvoices;
                 
                 // Calcola quanto manca ancora per chiudere la fattura (considerando già allocato e pagato)
                 $remainingOnInvoice = $invoice->importo_totale - $existingAllocated - $totalNewAllocated - $cashPaid;
@@ -533,7 +533,7 @@ class InvoicePaymentsTable extends Component
 
                 // Se la NC è completamente utilizzata, chiudila
                 $newTotalUsed = $usedOnOtherInvoices + $amountToAllocate;
-                if ($newTotalUsed >= $creditNote->importo_totale - 0.01) {
+                if ($newTotalUsed >= abs($creditNote->importo_totale) - 0.01) {
                     $this->closeCreditNotePayment($creditNote);
                 }
             }

@@ -188,7 +188,7 @@ class InvoiceReceived extends Model
      */
     public function getRemainingAmountAttribute(): float
     {
-        return max(0, (float) $this->importo_totale - $this->allocated_amount);
+        return max(0, abs((float) $this->importo_totale) - $this->allocated_amount);
     }
 
     /**

@@ -56,8 +56,15 @@ class StaffAttendanceYearlyController extends Controller
 
         // Giornate da busta paga (inserite a mano): [staff][ownership][mese]
         $payroll = [];
-        StaffPayrollMonth::where('anno', $year)->get()->each(function ($p) use (&$payroll) {
+        $payrollFull = []; // dati completi per la finestrella di dettaglio
+        StaffPayrollMonth::where('anno', $year)->get()->each(function ($p) use (&$payroll, &$payrollFull) {
             $payroll[$p->id_staff][$p->id_ownership][$p->mese] = $p->giornate_busta_paga;
+            $payrollFull[$p->id_staff][$p->id_ownership][$p->mese] = [
+                'giornate'          => $p->giornate_busta_paga,
+                'valore_busta_paga' => $p->valore_busta_paga,
+                'trattenute'        => $p->trattenute,
+                'contributo'        => $p->contributo,
+            ];
         });
 
         $rows = [];
@@ -124,11 +131,15 @@ class StaffAttendanceYearlyController extends Controller
             'months'  => ['Gennaio', 'Febbraio', 'Marzo', 'Aprile', 'Maggio', 'Giugno',
                           'Luglio', 'Agosto', 'Settembre', 'Ottobre', 'Novembre', 'Dicembre'],
             'canEdit' => Auth::guard('admin')->user()->hasPermission('edit_staff'),
+            'payrollFull' => $payrollFull,
+            'ownershipLabels' => self::COLUMNS,
         ]);
     }
 
     /**
-     * Salva le giornate di busta paga di una cella (dipendente / proprietà / mese).
+     * Salva una cella (dipendente / proprietà / mese).
+     * Aggiorna solo i campi presenti nella richiesta: l'inserimento veloce nella cella invia
+     * solo "giornate", la finestrella di dettaglio invia anche valore, trattenute e contributo.
      */
     public function save(Request $request)
     {
@@ -136,12 +147,22 @@ class StaffAttendanceYearlyController extends Controller
             return response()->json(['success' => false, 'message' => 'Permessi insufficienti'], 403);
         }
 
+        // Importi: accetta anche la virgola decimale (es. "1250,50")
+        foreach (['valore_busta_paga', 'trattenute', 'contributo'] as $f) {
+            if ($request->filled($f) && is_string($request->input($f))) {
+                $request->merge([$f => str_replace(',', '.', trim($request->input($f)))]);
+            }
+        }
+
         $data = $request->validate([
-            'id_staff'     => 'required|integer',
-            'id_ownership' => ['required', 'integer', Rule::in(array_keys(self::COLUMNS))],
-            'anno'         => 'required|integer|between:2000,2100',
-            'mese'         => 'required|integer|between:1,12',
-            'giornate'     => 'nullable|integer|between:0,31',
+            'id_staff'          => 'required|integer',
+            'id_ownership'      => ['required', 'integer', Rule::in(array_keys(self::COLUMNS))],
+            'anno'              => 'required|integer|between:2000,2100',
+            'mese'              => 'required|integer|between:1,12',
+            'giornate'          => 'nullable|integer|between:0,31',
+            'valore_busta_paga' => 'nullable|numeric|min:0|max:99999999',
+            'trattenute'        => 'nullable|numeric|min:0|max:99999999',
+            'contributo'        => 'nullable|numeric|min:0|max:99999999',
         ]);
 
         $userId = Auth::guard('admin')->id();
@@ -152,27 +173,55 @@ class StaffAttendanceYearlyController extends Controller
             'mese'         => $data['mese'],
         ];
 
+        // nome campo nella richiesta => colonna nel database
+        $map = [
+            'giornate'          => 'giornate_busta_paga',
+            'valore_busta_paga' => 'valore_busta_paga',
+            'trattenute'        => 'trattenute',
+            'contributo'        => 'contributo',
+        ];
+
         $row = StaffPayrollMonth::where($key)->first();
 
-        if (!isset($data['giornate'])) {
-            // Cella svuotata: se non ci sono altri dati sulla riga la elimino
-            if ($row) {
-                $row->giornate_busta_paga = null;
-                if ($row->valore_busta_paga === null && $row->trattenute === null && $row->contributo === null) {
-                    $row->delete();
-                } else {
-                    $row->updated_by = $userId;
-                    $row->save();
-                }
+        $fields = [];
+        foreach ($map as $input => $column) {
+            if ($request->exists($input)) {
+                $fields[$column] = $data[$input] ?? null;
             }
-            return response()->json(['success' => true, 'giornate' => null]);
+        }
+
+        // Cella svuotata e nessuna riga esistente: non c'è nulla da salvare
+        if (!$row && collect($fields)->filter(fn($v) => $v !== null)->isEmpty()) {
+            return response()->json(['success' => true, 'row' => $this->rowPayload(null)]);
         }
 
         $row = $row ?: new StaffPayrollMonth($key + ['created_by' => $userId]);
-        $row->giornate_busta_paga = (int) $data['giornate'];
+        foreach ($fields as $column => $value) {
+            $row->{$column} = $value;
+        }
         $row->updated_by = $userId;
+
+        // Tutti i campi vuoti: elimino la riga
+        if ($row->giornate_busta_paga === null && $row->valore_busta_paga === null
+            && $row->trattenute === null && $row->contributo === null) {
+            if ($row->exists) {
+                $row->delete();
+            }
+            return response()->json(['success' => true, 'row' => $this->rowPayload(null)]);
+        }
+
         $row->save();
 
-        return response()->json(['success' => true, 'giornate' => $row->giornate_busta_paga]);
+        return response()->json(['success' => true, 'row' => $this->rowPayload($row)]);
+    }
+
+    private function rowPayload(?StaffPayrollMonth $row): array
+    {
+        return [
+            'giornate'          => $row?->giornate_busta_paga,
+            'valore_busta_paga' => $row?->valore_busta_paga,
+            'trattenute'        => $row?->trattenute,
+            'contributo'        => $row?->contributo,
+        ];
     }
 }

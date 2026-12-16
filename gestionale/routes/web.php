@@ -16,6 +16,7 @@ use App\Http\Controllers\Admin\SettingController;
 use App\Http\Controllers\Admin\ContactController;
 use App\Http\Controllers\Admin\StaffController;
 use App\Http\Controllers\Admin\StaffAttendanceController; 
+use App\Http\Controllers\Admin\StaffAttendanceYearlyController;
 use App\Http\Controllers\Admin\VehiclesController;
 use App\Http\Controllers\Admin\SettingCategoryController;
 use App\Http\Controllers\Admin\ExpirationStaffController;
@@ -196,6 +197,8 @@ Route::prefix('admin')->name('admin.')->group(function () {
             // ✅ GESTIONE PRESENZE (DEVE ESSERE PRIMA di /{staff})
             Route::prefix('attendance')->name('attendance.')->group(function () {
                 Route::get('/', [StaffAttendanceController::class, 'index'])->name('index');
+                Route::get('/annuale', [StaffAttendanceYearlyController::class, 'index'])->name('yearly');
+                Route::post('/annuale/save', [StaffAttendanceYearlyController::class, 'save'])->name('yearly.save');
                 Route::get('/{staffId}/{year}/{month}', [StaffAttendanceController::class, 'show'])->name('show');
                 Route::post('/save', [StaffAttendanceController::class, 'save'])->name('save');
                 

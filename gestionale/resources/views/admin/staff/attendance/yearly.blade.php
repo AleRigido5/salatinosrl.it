@@ -27,7 +27,7 @@
 
     <p class="text-xs text-gray-500 mb-3">
         {{ implode(' · ', array_map(fn($l) => $l, $columns)) }}: giornate da busta paga (inserite a mano).
-        Eff: giornate effettive, calcolate dalle presenze. Totali: B.Paga = giornate da busta paga, Eff. = giornate effettive. Le celle grigie non hanno un'assunzione attiva in quel mese. Doppio clic su una cella SS/Agr per inserire valore busta paga, trattenute e contributo (il triangolino verde indica che ci sono già degli importi).
+        Eff: giornate effettive, calcolate dalle presenze salvate nelle pagine mensili (escluse domeniche, festivi, assenze e giorni fuori assunzione). Totali: B.Paga = giornate da busta paga, Eff. = giornate effettive. Le celle grigie non hanno un'assunzione attiva in quel mese. Doppio clic su una cella SS/Agr per inserire valore busta paga, trattenute e contributo (il triangolino verde indica che ci sono già degli importi).
     </p>
 
     <style>
@@ -98,7 +98,7 @@
                                 </td>
                             @endforeach
                             <td class="px-0 py-1 text-center text-gray-600 {{ $row['cells'][$m]['eff'] ? 'font-semibold' : 'text-gray-300' }}">
-                                {{ $row['cells'][$m]['eff'] ?: '' }}
+                                {{ $row['cells'][$m]['eff'] ?: ($row['eff_show'][$m] ? '0' : '') }}
                             </td>
                         @endfor
                         <td class="px-0 py-1 text-center font-bold border-l-2 border-gray-400 row-tot-bp">{{ $row['tot_bp'] }}</td>

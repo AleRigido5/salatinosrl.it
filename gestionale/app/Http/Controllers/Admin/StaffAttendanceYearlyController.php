@@ -39,20 +39,14 @@ class StaffAttendanceYearlyController extends Controller
             ->orderBy('NomePers')
             ->get();
 
-        // Giornate effettive: giorni distinti con presenza (su qualunque proprietà), per dipendente e mese
-        $eff = [];
+        // Giorni con presenza registrata (su qualunque proprietà), per dipendente: [staff][Y-m-d] => true
+        $presentDates = [];
         StaffAttendance::where('is_present', true)
             ->whereBetween('date', [$yearStart->toDateString(), $yearEnd->toDateString()])
             ->get(['id_staff', 'date'])
-            ->each(function ($a) use (&$eff) {
-                $d = Carbon::parse($a->date);
-                $eff[$a->id_staff][$d->month][$d->toDateString()] = true;
+            ->each(function ($a) use (&$presentDates) {
+                $presentDates[$a->id_staff][Carbon::parse($a->date)->toDateString()] = true;
             });
-        foreach ($eff as $sid => $months) {
-            foreach ($months as $m => $days) {
-                $eff[$sid][$m] = count($days);
-            }
-        }
 
         // Giornate da busta paga (inserite a mano): [staff][ownership][mese]
         $payroll = [];
@@ -95,12 +89,16 @@ class StaffAttendanceYearlyController extends Controller
                 }
             }
 
-            $hasData = !empty($eff[$sid]) || !empty($payroll[$sid]);
+            // Giornate effettive: stesse regole delle pagine mensili
+            $eff = $this->countEffectiveDays($person, $presentDates[$sid] ?? []);
+
+            $hasData = !empty($eff) || !empty($payroll[$sid]);
             if (!$hasAssunzioneInYear && !$hasData) {
                 continue;
             }
 
             $cells = [];
+            $effShow = [];
             $totBp = 0;
             $totEff = 0;
             for ($m = 1; $m <= 12; $m++) {
@@ -109,9 +107,13 @@ class StaffAttendanceYearlyController extends Controller
                     $cells[$m][$ow] = $v;
                     $totBp += (int) $v;
                 }
-                $e = $eff[$sid][$m] ?? 0;
+                $e = $eff[$m] ?? 0;
                 $cells[$m]['eff'] = $e;
                 $totEff += $e;
+
+                // Mostra anche lo 0 per i mesi già iniziati in cui il dipendente ha un'assunzione
+                $effShow[$m] = Carbon::createFromDate($year, $m, 1)->lte(now())
+                    && (bool) array_filter(array_map(fn($ow) => $applicable[$ow][$m], array_keys(self::COLUMNS)));
             }
 
             $rows[] = [
@@ -119,6 +121,7 @@ class StaffAttendanceYearlyController extends Controller
                 'nome'       => trim(($person->CognomePers ?? '') . ' ' . ($person->NomePers ?? '')),
                 'cells'      => $cells,
                 'applicable' => $applicable,
+                'eff_show'   => $effShow,
                 'tot_bp'     => $totBp,
                 'tot_eff'    => $totEff,
             ];
@@ -134,6 +137,84 @@ class StaffAttendanceYearlyController extends Controller
             'payrollFull' => $payrollFull,
             'ownershipLabels' => self::COLUMNS,
         ]);
+    }
+
+    /**
+     * Festivi nazionali fissi (formato m-d), gli stessi della pagina presenze mensile.
+     */
+    private const FESTIVI = ['01-01', '01-06', '04-25', '05-01', '06-02', '08-15', '11-01', '12-08', '12-25', '12-26'];
+
+    /**
+     * Conta le giornate effettive per mese, con le stesse regole delle pagine mensili:
+     * un giorno con presenza conta solo se NON è domenica o festivo, cade in un periodo di
+     * assunzione (se il dipendente non ha assunzioni vale sempre) e non è coperto da
+     * malattia, ferie, permesso o assenza.
+     *
+     * @param array $presentDates  ['Y-m-d' => true, ...]
+     * @return array [mese => numero giornate]
+     */
+    private function countEffectiveDays($person, array $presentDates): array
+    {
+        if (empty($presentDates)) {
+            return [];
+        }
+
+        $periodi = [];
+        $assenze = [];
+        foreach ($person->expirations as $e) {
+            if ($e->table_references !== 'staff') {
+                continue;
+            }
+            $titolo = strtolower($e->titolo ?? '');
+            if (str_contains($titolo, 'assunzione')) {
+                $periodi[] = [
+                    $e->data_inizio ? Carbon::parse($e->data_inizio)->startOfDay() : null,
+                    $e->data_fine ? Carbon::parse($e->data_fine)->endOfDay() : null,
+                ];
+            }
+            foreach (['malattia', 'ferie', 'permesso', 'assenza'] as $tipo) {
+                if (str_contains($titolo, $tipo) && $e->data_inizio && $e->data_fine) {
+                    $assenze[] = [
+                        Carbon::parse($e->data_inizio)->toDateString(),
+                        Carbon::parse($e->data_fine)->toDateString(),
+                    ];
+                    break;
+                }
+            }
+        }
+
+        $count = [];
+        foreach (array_keys($presentDates) as $dk) {
+            $d = Carbon::parse($dk)->startOfDay();
+
+            if ($d->isSunday() || in_array($d->format('m-d'), self::FESTIVI, true)) {
+                continue;
+            }
+
+            if (!empty($periodi)) {
+                $inAssunzione = false;
+                foreach ($periodi as [$inizio, $fine]) {
+                    if (($inizio && $d->lt($inizio)) || ($fine && $d->gt($fine))) {
+                        continue;
+                    }
+                    $inAssunzione = true;
+                    break;
+                }
+                if (!$inAssunzione) {
+                    continue;
+                }
+            }
+
+            foreach ($assenze as [$di, $df]) {
+                if ($di <= $dk && $df >= $dk) {
+                    continue 2;
+                }
+            }
+
+            $count[$d->month] = ($count[$d->month] ?? 0) + 1;
+        }
+
+        return $count;
     }
 
     /**

@@ -863,8 +863,8 @@ class StaffAttendanceController extends Controller
      */
     private function getMonthlyReport($year, $month, $ownershipId = null)
     {
-        $query = StaffAttendance::whereYear('date', $year)
-            ->whereMonth('date', $month)
+        $monthStart = Carbon::createFromDate($year, (int) $month, 1)->startOfMonth();
+        $query = StaffAttendance::whereBetween('date', [$monthStart->toDateString(), $monthStart->copy()->endOfMonth()->toDateString()])
             ->where('is_present', true);
 
         if ($ownershipId) {

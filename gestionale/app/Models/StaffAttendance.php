@@ -130,8 +130,8 @@ class StaffAttendance extends Model
     // Riepilogo mensile per tutti i dipendenti
     public static function getMonthlyReport(int $year, int $month, ?int $ownershipId = null): array
     {
-        $query = self::whereYear('date', $year)
-            ->whereMonth('date', $month)
+        $monthStart = Carbon::createFromDate($year, (int) $month, 1)->startOfMonth();
+        $query = self::whereBetween('date', [$monthStart->toDateString(), $monthStart->copy()->endOfMonth()->toDateString()])
             ->where('is_present', true);
         
         if ($ownershipId) {

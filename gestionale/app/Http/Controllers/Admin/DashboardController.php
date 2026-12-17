@@ -92,7 +92,7 @@ class DashboardController extends Controller
     private function monthlySalesTotals(int $ownershipId, int $year): array
     {
         $invoices = InvoiceSent::where('id_ownership', $ownershipId)
-            ->whereYear('data_invoice', $year)
+            ->whereBetween('data_invoice', ["{$year}-01-01", "{$year}-12-31"])
             ->get(['data_invoice', 'importo_totale', 'type_invoice']);
 
         $totals = array_fill(1, 12, 0.0);
@@ -114,7 +114,7 @@ class DashboardController extends Controller
     private function monthlyPurchaseTotals(int $ownershipId, int $year): array
     {
         $invoices = InvoiceReceived::where('id_ownership', $ownershipId)
-            ->whereYear('data_invoice', $year)
+            ->whereBetween('data_invoice', ["{$year}-01-01", "{$year}-12-31"])
             ->get(['data_invoice', 'importo_totale', 'type_invoice']);
 
         $totals = array_fill(1, 12, 0.0);

@@ -335,8 +335,7 @@
                                     placeholder="Cerca centro..." 
                                     value="{{ old("rows.{$index}.cost_center_search", isset($costCenters[$row['id_cost_center']]) ? $costCenters[$row['id_cost_center']] : '') }}"
                                     class="w-full px-1 py-1 text-sm border rounded-md cost-center-search" 
-                                    data-index="{{ $index }}" autocomplete="off"
-                                    {{ !$is_manual ? 'readonly' : '' }}>
+                                    data-index="{{ $index }}" autocomplete="off">
                                 <input type="hidden" name="rows[{{ $index }}][id_cost_center]" value="{{ $row['id_cost_center'] ?? '' }}" class="cost-center-id">
                                 <div class="cost-center-dropdown hidden absolute z-50 w-full mt-1 bg-white border border-gray-200 rounded-md shadow-lg max-h-60 overflow-y-auto"></div>
                             </td>
@@ -345,8 +344,7 @@
                                     placeholder="Cerca servizio..." 
                                     value="{{ old("rows.{$index}.service_search", isset($services[$row['id_service']]) ? $services[$row['id_service']] : '') }}"
                                     class="w-full px-1 py-1 text-sm border rounded-md service-search" 
-                                    data-index="{{ $index }}" autocomplete="off"
-                                    {{ !$is_manual ? 'readonly' : '' }}>
+                                    data-index="{{ $index }}" autocomplete="off">
                                 <input type="hidden" name="rows[{{ $index }}][id_service]" value="{{ $row['id_service'] ?? '' }}" class="service-id">
                                 <div class="service-dropdown hidden absolute z-50 w-full mt-1 bg-white border border-gray-200 rounded-md shadow-lg max-h-60 overflow-y-auto"></div>
                             </td>
@@ -1197,6 +1195,10 @@ document.addEventListener('DOMContentLoaded', function() {
                                     hiddenInput.value = item.id;
                                     hideDropdownPortal(dropdown);
                                     
+                                    // Nelle fatture importate da XML prezzo, IVA e descrizione restano quelli del file:
+                                    // si associa solo il servizio.
+                                    if (!isManual) return;
+
                                     // Aggiorna il prezzo unitario se presente
                                     if (item.prezzo_un && parseFloat(item.prezzo_un) > 0) {
                                         const unitPriceInput = row.querySelector('.row-unit-price');

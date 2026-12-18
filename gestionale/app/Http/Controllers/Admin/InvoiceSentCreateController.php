@@ -339,6 +339,7 @@ class InvoiceSentCreateController extends Controller
         $results = CostCenter::where('valid', 1)
             ->where('Nome', 'like', '%' . $search . '%')
             ->limit(10)
+            ->toBase() // senza hydration del model: evita gli accessor $appends su ogni risultato
             ->get(['id', 'Nome as name']);
 
         return response()->json($results);
@@ -380,12 +381,6 @@ class InvoiceSentCreateController extends Controller
                     'code' => $service->Codice ?? '',
                 ];
             });
-
-            // Log per debug
-            Log::info('Ricerca servizi', [
-                'search' => $search,
-                'count' => $mappedResults->count()
-            ]);
 
             return response()->json($mappedResults);
 

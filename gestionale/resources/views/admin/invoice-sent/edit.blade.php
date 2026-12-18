@@ -1072,23 +1072,27 @@ document.addEventListener('DOMContentLoaded', function() {
         if (!searchInput || !dropdown) return;
         
         let timeout = null;
+        let searchSeq = 0; // scarta le risposte arrivate in ritardo
         
         searchInput.addEventListener('input', function() {
             const query = this.value.trim();
             
             if (query.length < 2) {
+                searchSeq++;
                 hideDropdownPortal(dropdown);
                 return;
             }
             
             clearTimeout(timeout);
             timeout = setTimeout(() => {
+                const mySeq = ++searchSeq;
                 fetch('/admin/invoices-sent/api/search-cost-centers?q=' + encodeURIComponent(query))
                     .then(r => {
                         if (!r.ok) throw new Error('HTTP ' + r.status);
                         return r.json();
                     })
                     .then(data => {
+                        if (mySeq !== searchSeq) return;
                         dropdown.innerHTML = '';
                         if (data.length === 0) {
                             dropdown.innerHTML = '<div class="px-3 py-2 text-sm text-gray-500 text-center">Nessun centro trovato</div>';
@@ -1160,6 +1164,7 @@ document.addEventListener('DOMContentLoaded', function() {
         
         
         let timeout = null;
+        let searchSeq = 0; // scarta le risposte arrivate in ritardo
         
         searchInput.addEventListener('input', function(e) {
             const query = this.value.trim();
@@ -1171,6 +1176,7 @@ document.addEventListener('DOMContentLoaded', function() {
             
             clearTimeout(timeout);
             timeout = setTimeout(() => {
+                const mySeq = ++searchSeq;
                 // URL CORRETTO per la ricerca servizi
                 const url = '/admin/invoices-sent/api/search-services?q=' + encodeURIComponent(query);
                 
@@ -1182,6 +1188,7 @@ document.addEventListener('DOMContentLoaded', function() {
                         return response.json();
                     })
                     .then(data => {
+                        if (mySeq !== searchSeq) return;
                         dropdown.innerHTML = '';
                         
                         if (!data || data.length === 0) {

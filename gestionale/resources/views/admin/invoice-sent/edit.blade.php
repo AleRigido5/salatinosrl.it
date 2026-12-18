@@ -375,7 +375,9 @@
                 @endif
             </div>
 
-            @if(count($payments) > 0)
+            {{-- Per le fatture manuali la tabella va sempre disegnata (anche senza scadenze),
+                 altrimenti "Aggiungi scadenza" non ha un contenitore dove inserire le righe. --}}
+            @if(count($payments) > 0 || $is_manual)
                 <div class="overflow-x-auto">
                     <table class="min-w-full border rounded-lg" id="paymentsTable">
                         <thead class="bg-gray-100">
@@ -1051,10 +1053,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
     if (isManual && addPaymentBtn) {
         addPaymentBtn.addEventListener('click', function() {
-            if (!paymentsContainer) {
-                alert('Questa fattura non ha scadenze: salvala e aggiungile dalla gestione scadenze.');
-                return;
-            }
+            if (!paymentsContainer) return;
             addPayment();
         });
     }

@@ -1007,6 +1007,7 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     function updatePaymentsTotal() {
+        if (!paymentsContainer) return; // fattura senza scadenze: niente tabella
         const amountInputs = paymentsContainer.querySelectorAll('.payment-amount');
         let total = 0;
         amountInputs.forEach(input => {
@@ -1028,7 +1029,10 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     }
 
-    if (isManual) {
+    // FIX: se la fattura non ha scadenze la tabella (#paymentsContainer) non viene
+    // renderizzata: prima il null faceva crashare lo script e non partivano piu'
+    // le ricerche di centro di costo e servizio.
+    if (isManual && paymentsContainer) {
         paymentsContainer.addEventListener('input', function(e) {
             if (e.target.classList.contains('payment-amount')) {
                 updatePaymentsTotal();
@@ -1043,11 +1047,16 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         });
 
-        if (addPaymentBtn) {
-            addPaymentBtn.addEventListener('click', function() {
-                addPayment();
-            });
-        }
+    }
+
+    if (isManual && addPaymentBtn) {
+        addPaymentBtn.addEventListener('click', function() {
+            if (!paymentsContainer) {
+                alert('Questa fattura non ha scadenze: salvala e aggiungile dalla gestione scadenze.');
+                return;
+            }
+            addPayment();
+        });
     }
 
     // =============================================

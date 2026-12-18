@@ -1076,7 +1076,11 @@ document.addEventListener('DOMContentLoaded', function() {
             clearTimeout(timeout);
             timeout = setTimeout(() => {
                 fetch('/admin/invoices-sent/api/search-cost-centers?q=' + encodeURIComponent(query))
-                    .then(r => r.json())
+                    .then(r => {
+                        console.log('📡 Centri di costo, status:', r.status);
+                        if (!r.ok) throw new Error('HTTP ' + r.status);
+                        return r.json();
+                    })
                     .then(data => {
                         dropdown.innerHTML = '';
                         if (data.length === 0) {
@@ -1094,6 +1098,11 @@ document.addEventListener('DOMContentLoaded', function() {
                                 dropdown.appendChild(div);
                             });
                         }
+                        showDropdownPortal(searchInput, dropdown);
+                    })
+                    .catch(error => {
+                        console.error('❌ Errore ricerca centri di costo:', error);
+                        dropdown.innerHTML = '<div class="px-3 py-2 text-sm text-red-500 text-center">Errore nel caricamento dei centri di costo (' + error.message + ')</div>';
                         showDropdownPortal(searchInput, dropdown);
                     });
             }, 300);

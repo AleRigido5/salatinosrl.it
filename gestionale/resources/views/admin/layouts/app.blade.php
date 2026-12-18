@@ -14,7 +14,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     @if(config('app.tailwind_build'))
-    <link rel="stylesheet" href="{{ asset('css/tailwind.css') }}?v={{ @filemtime(public_path('css/tailwind.css')) }}">
+    @include('admin.partials.tailwind-css')
     @else
     <script src="https://cdn.tailwindcss.com"></script>
     @endif

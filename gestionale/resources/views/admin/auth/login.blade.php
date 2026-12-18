@@ -6,7 +6,7 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>Admin Login</title>
     @if(config('app.tailwind_build'))
-    <link rel="stylesheet" href="{{ asset('css/tailwind.css') }}?v={{ @filemtime(public_path('css/tailwind.css')) }}">
+    @include('admin.partials.tailwind-css')
     @else
     <script src="https://cdn.tailwindcss.com"></script>
     @endif

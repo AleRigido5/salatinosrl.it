@@ -17,6 +17,8 @@ return [
 
     // true = usa public/css/tailwind.css (compilato) invece del CDN Tailwind. Vedi package.json -> build:css
     'tailwind_build' => env('TAILWIND_BUILD', false),
+    // URL del CSS compilato (opzionale, vedi resources/views/admin/partials/tailwind-css.blade.php)
+    'tailwind_css_url' => env('TAILWIND_CSS_URL'),
 
     /*
     |--------------------------------------------------------------------------

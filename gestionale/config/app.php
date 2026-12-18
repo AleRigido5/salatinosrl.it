@@ -15,6 +15,9 @@ return [
 
     'name' => env('APP_NAME', 'Laravel'),
 
+    // true = usa public/css/tailwind.css (compilato) invece del CDN Tailwind. Vedi package.json -> build:css
+    'tailwind_build' => env('TAILWIND_BUILD', false),
+
     /*
     |--------------------------------------------------------------------------
     | Application Environment

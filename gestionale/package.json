@@ -3,7 +3,8 @@
     "type": "module",
     "scripts": {
         "build": "vite build",
-        "dev": "vite"
+        "dev": "vite",
+        "build:css": "npx -y tailwindcss@3 -c tailwind.v3.config.cjs -i resources/css/tailwind-v3-input.css -o public/css/tailwind.css --minify"
     },
     "devDependencies": {
         "@tailwindcss/vite": "^4.0.0",

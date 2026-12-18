@@ -1265,7 +1265,10 @@ class AccountingEntriesTable extends Component
 
     // ==================== PROPRIETÀ ====================
 
-    public function getEntriesProperty()
+    /**
+     * Query con tutti i filtri attivi (usata da tabella ed esportazioni).
+     */
+    private function buildEntriesQuery()
     {
         // Inizia con TUTTE le scritture contabili
         $query = AccountingEntry::with([
@@ -1357,6 +1360,13 @@ class AccountingEntriesTable extends Component
             });
         }
 
+        return $query;
+    }
+
+    public function getEntriesProperty()
+    {
+        $query = $this->buildEntriesQuery();
+
         // ==================== ESECUZIONE QUERY ====================
         if ($this->perPage == 100000) {
             $results = $query->orderBy($this->sortField, $this->sortDirection)->get();
@@ -1438,6 +1448,177 @@ class AccountingEntriesTable extends Component
     public function formatDate($date)
     {
         return Carbon::parse($date)->format('d/m/Y');
+    }
+
+    // ==================== ESPORTAZIONE (PDF / EXCEL) ====================
+
+    private function exportRows(): array
+    {
+        set_time_limit(300);
+
+        $entries = $this->buildEntriesQuery()
+            ->orderBy($this->sortField, $this->sortDirection)
+            ->get();
+
+        return $entries->map(function ($e) {
+            $conto = $e->bankAccount->name ?? '-';
+            if (!empty($e->bankAccount->n_conto)) {
+                $conto .= ' - ' . $e->bankAccount->n_conto;
+            }
+
+            return [
+                'data'        => $e->entry_date ? $e->entry_date->format('d/m/Y') : '',
+                'descrizione' => (string) $e->description,
+                'entita'      => $e->entity ? $e->entity_name : '-',
+                'tipo'        => $e->type_label,
+                'conto'       => $conto,
+                'importo'     => (float) $e->amount,
+                'metodo'      => $e->paymentMethod->name ?? '-',
+                'is_entrata'  => $e->type === 'entrata',
+            ];
+        })->all();
+    }
+
+    private function exportFiltersLabel(): string
+    {
+        $parts = [];
+        if ($this->dateFrom || $this->dateTo) {
+            $parts[] = 'Periodo: ' . ($this->dateFrom ? Carbon::parse($this->dateFrom)->format('d/m/Y') : '...')
+                . ' - ' . ($this->dateTo ? Carbon::parse($this->dateTo)->format('d/m/Y') : '...');
+        }
+        if ($this->selectedOwnershipName) {
+            $parts[] = 'Proprietà: ' . $this->selectedOwnershipName;
+        }
+        if ($this->entityName) {
+            $parts[] = 'Entità: ' . $this->entityName;
+        }
+        if ($this->type) {
+            $parts[] = 'Tipo: ' . $this->type;
+        }
+        if ($this->search) {
+            $parts[] = 'Ricerca: ' . $this->search;
+        }
+
+        return $parts ? implode(' | ', $parts) : 'Nessun filtro (tutte le scritture)';
+    }
+
+    public function exportExcel()
+    {
+        if (!Auth::guard('admin')->user()->hasPermission('view_accounting_entries')) {
+            abort(403, 'Non hai i permessi necessari.');
+        }
+
+        $rows = $this->exportRows();
+
+        $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('Prima Nota');
+
+        $headers = ['Data', 'Descrizione', 'Entità', 'Tipo', 'Conto Bancario', 'Importo', 'Metodo di Pagamento'];
+        foreach ($headers as $i => $h) {
+            $sheet->setCellValue([$i + 1, 1], $h);
+        }
+        $sheet->getStyle('A1:G1')->applyFromArray([
+            'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
+            'fill' => ['fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID, 'startColor' => ['rgb' => '65A30D']],
+        ]);
+
+        $r = 2;
+        $entrate = 0.0;
+        $uscite = 0.0;
+        foreach ($rows as $row) {
+            $sheet->setCellValue([1, $r], $row['data']);
+            $sheet->setCellValue([2, $r], $row['descrizione']);
+            $sheet->setCellValue([3, $r], $row['entita']);
+            $sheet->setCellValue([4, $r], $row['tipo']);
+            $sheet->setCellValue([5, $r], $row['conto']);
+            $sheet->setCellValue([6, $r], $row['importo']);
+            $sheet->setCellValue([7, $r], $row['metodo']);
+            $row['is_entrata'] ? $entrate += $row['importo'] : $uscite += $row['importo'];
+            $r++;
+        }
+
+        $last = max($r - 1, 2);
+        $sheet->getStyle("F2:F{$last}")->getNumberFormat()->setFormatCode('#,##0.00');
+
+        // Totali
+        $r++;
+        $sheet->setCellValue([5, $r], 'Totale entrate');
+        $sheet->setCellValue([6, $r], $entrate);
+        $sheet->setCellValue([5, $r + 1], 'Totale uscite');
+        $sheet->setCellValue([6, $r + 1], $uscite);
+        $sheet->setCellValue([5, $r + 2], 'Saldo');
+        $sheet->setCellValue([6, $r + 2], $entrate - $uscite);
+        $sheet->getStyle("E{$r}:F" . ($r + 2))->getFont()->setBold(true);
+        $sheet->getStyle("F{$r}:F" . ($r + 2))->getNumberFormat()->setFormatCode('#,##0.00');
+
+        foreach (['A' => 12, 'B' => 55, 'C' => 35, 'D' => 10, 'E' => 35, 'F' => 14, 'G' => 22] as $col => $w) {
+            $sheet->getColumnDimension($col)->setWidth($w);
+        }
+        $sheet->freezePane('A2');
+
+        $filename = 'prima_nota_' . Carbon::now()->format('Y-m-d') . '.xlsx';
+
+        return response()->streamDownload(function () use ($spreadsheet) {
+            (new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet))->save('php://output');
+        }, $filename, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ]);
+    }
+
+    public function exportPdf()
+    {
+        if (!Auth::guard('admin')->user()->hasPermission('view_accounting_entries')) {
+            abort(403, 'Non hai i permessi necessari.');
+        }
+
+        $rows = $this->exportRows();
+        $entrate = 0.0;
+        $uscite = 0.0;
+        foreach ($rows as $row) {
+            $row['is_entrata'] ? $entrate += $row['importo'] : $uscite += $row['importo'];
+        }
+
+        $esc = fn($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
+        $eur = fn($v) => number_format($v, 2, ',', '.') . ' €';
+
+        $html = '<html><head><meta charset="utf-8"><style>
+            body{font-family:DejaVu Sans,sans-serif;font-size:8px;color:#111}
+            h1{font-size:14px;margin:0 0 2px}
+            .sub{color:#555;margin-bottom:8px}
+            table{width:100%;border-collapse:collapse}
+            th{background:#65a30d;color:#fff;text-align:left;padding:4px;font-size:8px}
+            td{padding:3px 4px;border-bottom:1px solid #ddd;vertical-align:top}
+            .r{text-align:right;white-space:nowrap}
+            .tot td{font-weight:bold;border-top:2px solid #333;border-bottom:none}
+        </style></head><body>';
+        $html .= '<h1>Prima Nota - Scritture Contabili</h1>';
+        $html .= '<div class="sub">' . $esc($this->exportFiltersLabel()) . ' &middot; Generato il ' . Carbon::now()->format('d/m/Y H:i') . ' &middot; ' . count($rows) . ' scritture</div>';
+        $html .= '<table><thead><tr><th>Data</th><th>Descrizione</th><th>Entità</th><th>Tipo</th><th>Conto Bancario</th><th class="r">Importo</th><th>Metodo di Pagamento</th></tr></thead><tbody>';
+        foreach ($rows as $row) {
+            $html .= '<tr><td style="white-space:nowrap">' . $esc($row['data']) . '</td><td>' . $esc($row['descrizione'])
+                . '</td><td>' . $esc($row['entita']) . '</td><td>' . $esc($row['tipo']) . '</td><td>' . $esc($row['conto'])
+                . '</td><td class="r">' . $eur($row['importo']) . '</td><td>' . $esc($row['metodo']) . '</td></tr>';
+        }
+        $html .= '<tr class="tot"><td colspan="5" class="r">Totale entrate</td><td class="r">' . $eur($entrate) . '</td><td></td></tr>';
+        $html .= '<tr class="tot"><td colspan="5" class="r">Totale uscite</td><td class="r">' . $eur($uscite) . '</td><td></td></tr>';
+        $html .= '<tr class="tot"><td colspan="5" class="r">Saldo</td><td class="r">' . $eur($entrate - $uscite) . '</td><td></td></tr>';
+        $html .= '</tbody></table></body></html>';
+
+        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadHTML($html)
+            ->setPaper('A4', 'landscape')
+            ->setOptions([
+                'defaultFont' => 'DejaVu Sans',
+                'isHtml5ParserEnabled' => true,
+                'isRemoteEnabled' => false,
+                'dpi' => 72,
+            ]);
+
+        $filename = 'prima_nota_' . Carbon::now()->format('Y-m-d') . '.pdf';
+
+        return response()->streamDownload(function () use ($pdf) {
+            echo $pdf->output();
+        }, $filename, ['Content-Type' => 'application/pdf']);
     }
 
     public function render()

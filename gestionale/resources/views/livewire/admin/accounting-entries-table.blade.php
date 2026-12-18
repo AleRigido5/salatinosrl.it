@@ -16,6 +16,17 @@
             </button>
             @endif
 
+            @if($canView)
+            <button wire:click="exportPdf" wire:loading.attr="disabled" wire:target="exportPdf,exportExcel"
+                class="bg-gradient-to-r from-red-500 to-red-600 text-white px-5 py-2.5 rounded-lg shadow-md hover:shadow-lg transition-all duration-200 disabled:opacity-60" title="Esporta PDF (con i filtri attuali)">
+                <i class="fas fa-file-pdf"></i>
+            </button>
+            <button wire:click="exportExcel" wire:loading.attr="disabled" wire:target="exportPdf,exportExcel"
+                class="bg-gradient-to-r from-emerald-500 to-emerald-600 text-white px-5 py-2.5 rounded-lg shadow-md hover:shadow-lg transition-all duration-200 disabled:opacity-60" title="Esporta Excel (con i filtri attuali)">
+                <i class="fas fa-file-excel"></i>
+            </button>
+            @endif
+
             <!-- Pulsante Cestino -->
             <div class="relative group">
                 <button wire:click="openTrashModal"

@@ -16,17 +16,6 @@
             </button>
             @endif
 
-            @if($canView)
-            <button wire:click="exportPdf" wire:loading.attr="disabled" wire:target="exportPdf,exportExcel"
-                class="bg-gradient-to-r from-red-500 to-red-600 text-white px-5 py-2.5 rounded-lg shadow-md hover:shadow-lg transition-all duration-200 disabled:opacity-60" title="Esporta PDF (con i filtri attuali)">
-                <i class="fas fa-file-pdf"></i>
-            </button>
-            <button wire:click="exportExcel" wire:loading.attr="disabled" wire:target="exportPdf,exportExcel"
-                class="bg-gradient-to-r from-emerald-500 to-emerald-600 text-white px-5 py-2.5 rounded-lg shadow-md hover:shadow-lg transition-all duration-200 disabled:opacity-60" title="Esporta Excel (con i filtri attuali)">
-                <i class="fas fa-file-excel"></i>
-            </button>
-            @endif
-
             <!-- Pulsante Cestino -->
             <div class="relative group">
                 <button wire:click="openTrashModal"
@@ -426,6 +415,23 @@
         <div class="flex justify-center">
             {{ $entries->links() }}
         </div>
+    </div>
+    @endif
+
+    @if($canView)
+    <div class="flex gap-3 justify-end mt-5">
+        <button type="button" wire:click="exportPdf" wire:loading.attr="disabled" wire:target="exportPdf,exportExcel"
+            class="bg-red-600 hover:bg-red-700 text-white px-5 py-2.5 rounded-lg shadow-md flex items-center gap-2 font-medium transition-colors disabled:opacity-60"
+            title="Esporta con i filtri attuali">
+            <i class="fas fa-file-pdf text-xl"></i>
+            <span>Esporta PDF</span>
+        </button>
+        <button type="button" wire:click="exportExcel" wire:loading.attr="disabled" wire:target="exportPdf,exportExcel"
+            class="bg-green-600 hover:bg-green-700 text-white px-5 py-2.5 rounded-lg shadow-md flex items-center gap-2 font-medium transition-colors disabled:opacity-60"
+            title="Esporta con i filtri attuali">
+            <i class="fas fa-file-excel text-xl"></i>
+            <span>Esporta Excel</span>
+        </button>
     </div>
     @endif
 

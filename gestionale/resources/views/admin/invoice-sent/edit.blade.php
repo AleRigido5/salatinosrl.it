@@ -1086,7 +1086,6 @@ document.addEventListener('DOMContentLoaded', function() {
             timeout = setTimeout(() => {
                 fetch('/admin/invoices-sent/api/search-cost-centers?q=' + encodeURIComponent(query))
                     .then(r => {
-                        console.log('📡 Centri di costo, status:', r.status);
                         if (!r.ok) throw new Error('HTTP ' + r.status);
                         return r.json();
                     })
@@ -1147,7 +1146,7 @@ document.addEventListener('DOMContentLoaded', function() {
     function initServiceAutocomplete(index) {
         const row = rowsContainer.querySelector(`tr[data-index="${index}"]`);
         if (!row) {
-            console.log('❌ Row not found for index:', index);
+            console.error('❌ Row not found for index:', index);
             return;
         }
         
@@ -1156,17 +1155,15 @@ document.addEventListener('DOMContentLoaded', function() {
         const hiddenInput = row.querySelector('.service-id');
         
         if (!searchInput || !dropdown) {
-            console.log('❌ Service search input not found for index:', index);
+            console.error('❌ Service search input not found for index:', index);
             return;
         }
         
-        console.log('✅ Initializing service autocomplete for index:', index);
         
         let timeout = null;
         
         searchInput.addEventListener('input', function(e) {
             const query = this.value.trim();
-            console.log('🔍 Service search input:', query);
             
             if (query.length < 2) {
                 hideDropdownPortal(dropdown);
@@ -1177,18 +1174,15 @@ document.addEventListener('DOMContentLoaded', function() {
             timeout = setTimeout(() => {
                 // URL CORRETTO per la ricerca servizi
                 const url = '/admin/invoices-sent/api/search-services?q=' + encodeURIComponent(query);
-                console.log('📡 Fetching services from:', url);
                 
                 fetch(url)
                     .then(response => {
-                        console.log('📡 Response status:', response.status);
                         if (!response.ok) {
                             throw new Error('HTTP error! status: ' + response.status);
                         }
                         return response.json();
                     })
                     .then(data => {
-                        console.log('📦 Services data received:', data);
                         dropdown.innerHTML = '';
                         
                         if (!data || data.length === 0) {
@@ -1208,7 +1202,6 @@ document.addEventListener('DOMContentLoaded', function() {
                                 div.innerHTML = html;
                                 
                                 div.addEventListener('click', function() {
-                                    console.log('✅ Selected service:', item);
                                     searchInput.value = item.name;
                                     hiddenInput.value = item.id;
                                     hideDropdownPortal(dropdown);
@@ -1546,7 +1539,6 @@ document.addEventListener('DOMContentLoaded', function() {
         calculateAllTotals();
     }, 100);
     
-    console.log('✅ InvoiceSentEdit inizializzato correttamente');
 });
 </script>
 @endpush

@@ -112,6 +112,22 @@ class CostCenterDetailTable extends Component
      * Fatture associate al centro di costo nel periodo selezionato
      * Raggruppa per documento
      */
+    /**
+     * URL degli allegati (PDF) di una fattura di acquisto: il campo e' un JSON con un array di URL.
+     */
+    private function attachmentUrls($attachment): array
+    {
+        if (empty($attachment)) {
+            return [];
+        }
+
+        $urls = is_string($attachment) ? json_decode($attachment, true) : $attachment;
+
+        return is_array($urls)
+            ? array_values(array_filter($urls, fn($u) => is_string($u) && preg_match('#^https?://#i', $u)))
+            : [];
+    }
+
     public function getInvoicesProperty()
     {
         $query = InvoiceRow::with([
@@ -202,7 +218,8 @@ class CostCenterDetailTable extends Component
                         'entity_name' => $invoice->entity->ragione_sociale ?? ($invoice->entity->nome . ' ' . $invoice->entity->cognome),
                         'ownership' => $invoice->ownership->RagAbbrev ?? $invoice->ownership->Rag_Soc_intest ?? '-',
                         'total' => 0,
-                        'rows' => []
+                        'rows' => [],
+                        'attachments' => $this->attachmentUrls($invoice->attachment),
                     ];
                 } elseif ($row->document_type === 'invoice_sent' && $row->invoiceSent) {
                     $invoice = $row->invoiceSent;

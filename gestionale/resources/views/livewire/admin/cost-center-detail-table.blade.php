@@ -141,12 +141,24 @@
                                    title="Visualizza fattura">
                                     <i class="fas fa-eye"></i>
                                 </a>
+                                @foreach(($invoice['attachments'] ?? []) as $attIndex => $attUrl)
+                                    <a href="{{ $attUrl }}" target="_blank" rel="noopener"
+                                       class="text-red-500 hover:text-red-700 ml-2"
+                                       title="Allegato PDF fattura {{ $invoice['number'] }}{{ count($invoice['attachments']) > 1 ? ' (' . ($attIndex + 1) . ')' : '' }}">
+                                        <i class="fas fa-file-pdf"></i>
+                                    </a>
+                                @endforeach
                             @else
                                 <a href="{{ route('admin.invoices-sent.show', $invoice['id']) }}" 
                                    target="_blank"
                                    class="text-blue-600 hover:text-blue-800"
                                    title="Visualizza fattura">
                                     <i class="fas fa-eye"></i>
+                                </a>
+                                <a href="{{ route('admin.invoices-sent.preview', $invoice['id']) }}" target="_blank"
+                                   class="text-red-500 hover:text-red-700 ml-2"
+                                   title="PDF fattura {{ $invoice['number'] }}">
+                                    <i class="fas fa-file-pdf"></i>
                                 </a>
                             @endif
                         </td>

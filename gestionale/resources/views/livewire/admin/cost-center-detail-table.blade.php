@@ -133,7 +133,7 @@
                         <td class="px-4 py-3 text-sm text-right font-medium">
                             € {{ number_format($invoice['total'], 2, ',', '.') }}
                         </td>
-                        <td class="px-4 py-3 text-center">
+                        <td class="px-4 py-3 text-center whitespace-nowrap">
                             @if($invoice['type'] === 'received')
                                 <a href="{{ route('admin.invoices-received.show', $invoice['id']) }}" 
                                    target="_blank"
@@ -143,9 +143,9 @@
                                 </a>
                                 @foreach(($invoice['attachments'] ?? []) as $attIndex => $attUrl)
                                     <a href="{{ $attUrl }}" target="_blank" rel="noopener"
-                                       class="text-red-500 hover:text-red-700 ml-2"
-                                       title="Allegato PDF fattura {{ $invoice['number'] }}{{ count($invoice['attachments']) > 1 ? ' (' . ($attIndex + 1) . ')' : '' }}">
-                                        <i class="fas fa-file-pdf"></i>
+                                       class="inline-flex items-center gap-1 ml-2 px-2 py-1 text-xs font-medium text-white bg-red-600 hover:bg-red-700 rounded-md transition-colors"
+                                       title="Anteprima PDF fattura {{ $invoice['number'] }}">
+                                        <i class="fas fa-file-pdf"></i> Anteprima PDF{{ count($invoice['attachments']) > 1 ? ' ' . ($attIndex + 1) : '' }}
                                     </a>
                                 @endforeach
                             @else
@@ -156,9 +156,9 @@
                                     <i class="fas fa-eye"></i>
                                 </a>
                                 <a href="{{ route('admin.invoices-sent.preview', $invoice['id']) }}" target="_blank"
-                                   class="text-red-500 hover:text-red-700 ml-2"
-                                   title="PDF fattura {{ $invoice['number'] }}">
-                                    <i class="fas fa-file-pdf"></i>
+                                   class="inline-flex items-center gap-1 ml-2 px-2 py-1 text-xs font-medium text-white bg-red-600 hover:bg-red-700 rounded-md transition-colors"
+                                   title="Anteprima PDF fattura {{ $invoice['number'] }}">
+                                    <i class="fas fa-file-pdf"></i> Anteprima PDF
                                 </a>
                             @endif
                         </td>

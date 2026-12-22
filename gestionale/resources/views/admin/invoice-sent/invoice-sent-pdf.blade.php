@@ -417,18 +417,32 @@
         $bankHolder = null;
     }
 
-    // Determina il tipo di documento
-    $docTypeLabel = $invoice->type_invoice_label ?? $invoice->type_invoice ?? 'FATTURA';
+    // Determina il tipo di documento: nome esteso ("Fattura", "Nota di credito", ...) al posto del codice TDxx
+    $docTypeCode  = $invoice->type_invoice;
+    $docTypeLabel = config('gestionale.tipo_documento.' . $docTypeCode) ?: ($docTypeCode ?: 'Fattura');
+    $docTypeLabel = ucfirst($docTypeLabel);
     $isCreditNote = in_array($invoice->type_invoice, ['TD04', 'TD08']);
 
-    // Logo path
-    $logoPath = public_path('images/logo-pdf-ddt.png');
+    // Logo dell'azienda che emette la fattura: public/images/logos/ownership-{id_proprieta}.png (o .jpg/.jpeg).
+    // Per Agricola Salatino srl (id 5) si usa il logo storico; se un'azienda non ha il suo file
+    // non si mostra nessun logo (meglio che mostrare quello di un'altra societa').
+    $logoPath = null;
+    foreach (['png', 'jpg', 'jpeg'] as $logoExt) {
+        $candidate = public_path('images/logos/ownership-' . $invoice->id_ownership . '.' . $logoExt);
+        if (file_exists($candidate)) {
+            $logoPath = $candidate;
+            break;
+        }
+    }
+    if (!$logoPath && (int) $invoice->id_ownership === 5) {
+        $logoPath = public_path('images/logo-pdf-ddt.png');
+    }
 @endphp
 
 <!-- HEADER -->
 <div class="header">
     <div class="header-left">
-        @if(file_exists($logoPath))
+        @if($logoPath && file_exists($logoPath))
             <img src="{{ $logoPath }}" alt="Logo">
         @endif
     </div>
@@ -443,13 +457,10 @@
 
 <!-- TITLE BAR -->
 <div class="title-bar">
-    <div class="title-bar-left">{{ strtoupper($docTypeLabel) }}</div>
+    <div class="title-bar-left">{{ $docTypeLabel }}</div>
     <div class="title-bar-right">
         nr. <strong>{{ $invoice->n_invoice }}</strong> 
         del <strong>{{ $invoice->data_invoice->format('d.m.y') }}</strong>
-        @if($isCreditNote)
-            <span style="color: #c0392b; margin-left: 10px; font-weight: bold;">(NOTA DI CREDITO)</span>
-        @endif
     </div>
 </div>
 
@@ -477,11 +488,10 @@
             <div class="box-title">{{ $invoice->customer_name }}</div>
         @endif
     </div>
+    @if($invoice->causale || $invoice->sdi_id)
     <div class="box">
         <div class="box-label">Dati Fattura</div>
         <div class="box-line">
-            <strong>Numero:</strong> {{ $invoice->n_invoice }}<br>
-            <strong>Data:</strong> {{ $invoice->data_invoice->format('d/m/Y') }}<br>
             @if($invoice->causale)
                 <strong>Causale:</strong> {{ $invoice->causale }}<br>
             @endif
@@ -490,6 +500,7 @@
             @endif
         </div>
     </div>
+    @endif
 </div>
 
 <!-- TABELLA RIGHE -->

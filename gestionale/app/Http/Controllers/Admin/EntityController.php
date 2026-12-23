@@ -184,19 +184,26 @@ class EntityController extends Controller
             'valid' => 'boolean',
         ]);
 
-        // Controllo duplicati partita IVA (escludendo se stesso)
-        if (!empty($request->partita_iva) && $request->partita_iva != $entity->partita_iva) {
-            $existingEntity = Entity::where('partita_iva', $request->partita_iva)->first();
+        // Controllo duplicati partita IVA: si cercano gli ALTRI clienti, mai la scheda che si sta modificando
+        // (prima bastava una differenza di maiuscole/spazi col valore salvato per trovare se stessa).
+        $partitaIva = trim((string) $request->partita_iva);
+        if ($partitaIva !== '') {
+            $existingEntity = Entity::where('partita_iva', $partitaIva)
+                ->where($entity->getKeyName(), '!=', $entity->getKey())
+                ->first();
             if ($existingEntity) {
-                return back()->with('error', "Partita IVA {$request->partita_iva} già presente in archivio per: " . $existingEntity->full_name);
+                return back()->withInput()->with('error', "Partita IVA {$partitaIva} già presente in archivio per: " . $existingEntity->full_name);
             }
         }
         
         // Controllo duplicati codice fiscale (escludendo se stesso)
-        if (!empty($request->codice_fiscale) && $request->codice_fiscale != $entity->codice_fiscale) {
-            $existingByCF = Entity::where('codice_fiscale', $request->codice_fiscale)->first();
+        $codiceFiscale = trim((string) $request->codice_fiscale);
+        if ($codiceFiscale !== '') {
+            $existingByCF = Entity::where('codice_fiscale', $codiceFiscale)
+                ->where($entity->getKeyName(), '!=', $entity->getKey())
+                ->first();
             if ($existingByCF) {
-                return back()->with('error', "Codice Fiscale {$request->codice_fiscale} già presente in archivio per: " . $existingByCF->full_name);
+                return back()->withInput()->with('error', "Codice Fiscale {$codiceFiscale} già presente in archivio per: " . $existingByCF->full_name . " (ID {$existingByCF->getKey()})");
             }
         }
 

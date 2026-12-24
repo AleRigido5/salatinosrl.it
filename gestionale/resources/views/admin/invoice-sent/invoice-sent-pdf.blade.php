@@ -54,6 +54,8 @@
             src: url("{{ public_path('fonts/poppins/Poppins-Black.ttf') }}") format('truetype');
         }
 
+        @page { margin: 22px 14px 22px 14px; }
+
         * { margin: 0; padding: 0; box-sizing: border-box; }
 
         body {
@@ -61,14 +63,14 @@
             font-size: 9pt;
             color: #1c1c1c;
             background: white;
-            padding: 20px 24px;
+            padding: 0 14px;
         }
 
         /* ===== HEADER (stile DDT) ===== */
         .header {
             display: table;
             width: 100%;
-            margin-bottom: 14px;
+            margin-bottom: 8px;
         }
         .header-left {
             display: table-cell;
@@ -76,7 +78,7 @@
             vertical-align: top;
         }
         .header-left img {
-            max-height: 85px;
+            max-height: 70px;
         }
         .header-right {
             display: table-cell;
@@ -101,8 +103,8 @@
             display: table;
             width: 100%;
             background-color: #dbe6f0;
-            padding: 9px 14px;
-            margin-bottom: 14px;
+            padding: 6px 14px;
+            margin-bottom: 8px;
         }
         .title-bar-left {
             display: table-cell;
@@ -124,9 +126,9 @@
         .box-row {
             display: table;
             width: 100%;
-            margin-bottom: 12px;
+            margin-bottom: 8px;
             border-bottom: 0.75pt solid #ddd;
-            padding-bottom: 10px;
+            padding-bottom: 6px;
         }
         .box {
             display: table-cell;
@@ -157,7 +159,7 @@
         table.rows {
             width: 100%;
             border-collapse: collapse;
-            margin-bottom: 20px;
+            margin-bottom: 10px;
         }
         table.rows thead th {
             background-color: #f2f2f2;
@@ -170,7 +172,7 @@
             border-bottom: 0.75pt solid #ddd;
         }
         table.rows tbody td {
-            padding: 7px 8px;
+            padding: 4px 8px;
             font-size: 8.5pt;
             color: #333;
             border-bottom: 0.5pt solid #f0f0f0;
@@ -181,15 +183,15 @@
 
         /* ===== TOTALE (stile DDT ma più evidenziato) ===== */
         .total-box {
-            margin-top: 15px;
-            margin-bottom: 20px;
+            margin-top: 8px;
+            margin-bottom: 8px;
         }
         .total-table {
             width: 100%;
             border-collapse: collapse;
         }
         .total-table td {
-            padding: 5px 10px;
+            padding: 3px 10px;
             font-size: 8.5pt;
             border-bottom: 0.5pt solid #eee;
         }
@@ -211,7 +213,7 @@
             border-top: 1.5pt solid #2d5a1e;
             border-bottom: 1.5pt solid #2d5a1e;
             background-color: #f0f7ea;
-            padding: 8px 10px;
+            padding: 5px 10px;
         }
         .grand-total .total-label {
             color: #1a4a0e;
@@ -616,22 +618,6 @@
     riportati al fine di comunicare eventuali errori o integrazioni, la {{ $companyData['name'] }} trascorsi 3gg dalla data fattura riterrà
     gli stessi corrispondenti. Eventuali reclami e/o contestazioni saranno accettati entro 3gg. dal ricevimento della presente
     esclusivamente a mezzo raccomandata a.r. all'indirizzo della {{ $companyData['name'] }}, decorsi tali termini non saranno ritenuti validi.
-</div>
-
-<!-- FIRME (stile DDT) -->
-<div class="signatures">
-    <div class="signature-cell">Data e firma mittente</div>
-    <div class="signature-cell">Data e firma cliente</div>
-    <div class="signature-cell">Data e firma per quietanza</div>
-</div>
-
-<!-- FOOTER PAGINA (stile DDT) -->
-<div class="page-footer">
-    <div class="page-footer-left">
-        <strong>{{ $companyData['name'] }}</strong> 
-        &nbsp; P.IVA: {{ $companyData['vat'] }}
-        @if($companyData['email'])&nbsp; Email: {{ $companyData['email'] }}@endif
-    </div>
 </div>
 </div>
 

@@ -135,30 +135,33 @@
                         </td>
                         <td class="px-4 py-3 text-center whitespace-nowrap">
                             @if($invoice['type'] === 'received')
-                                <a href="{{ route('admin.invoices-received.show', $invoice['id']) }}" 
+                                <a href="{{ route('admin.invoices-received.show', $invoice['id']) }}"
                                    target="_blank"
                                    class="text-blue-600 hover:text-blue-800"
                                    title="Visualizza fattura">
                                     <i class="fas fa-eye"></i>
                                 </a>
                                 @foreach(($invoice['attachments'] ?? []) as $attIndex => $attUrl)
+                                    {{-- Stessa icona dell'elenco Fatture di Vendita (allegato) --}}
                                     <a href="{{ $attUrl }}" target="_blank" rel="noopener"
-                                       class="inline-flex items-center gap-1 ml-2 px-2 py-1 text-xs font-medium text-white bg-red-600 hover:bg-red-700 rounded-md transition-colors"
-                                       title="Anteprima PDF fattura {{ $invoice['number'] }}">
-                                        <i class="fas fa-file-pdf"></i> Anteprima PDF{{ count($invoice['attachments']) > 1 ? ' ' . ($attIndex + 1) : '' }}
+                                       class="text-blue-600 hover:text-blue-900 transition-colors ml-2"
+                                       title="Visualizza allegato{{ count($invoice['attachments']) > 1 ? ' ' . ($attIndex + 1) : '' }}">
+                                        <i class="fa-solid fa-file-pdf text-red-500 hover:text-red-700 text-lg"></i>
                                     </a>
                                 @endforeach
                             @else
-                                <a href="{{ route('admin.invoices-sent.show', $invoice['id']) }}" 
+                                <a href="{{ route('admin.invoices-sent.show', $invoice['id']) }}"
                                    target="_blank"
                                    class="text-blue-600 hover:text-blue-800"
                                    title="Visualizza fattura">
                                     <i class="fas fa-eye"></i>
                                 </a>
-                                <a href="{{ route('admin.invoices-sent.preview', $invoice['id']) }}" target="_blank"
-                                   class="inline-flex items-center gap-1 ml-2 px-2 py-1 text-xs font-medium text-white bg-red-600 hover:bg-red-700 rounded-md transition-colors"
-                                   title="Anteprima PDF fattura {{ $invoice['number'] }}">
-                                    <i class="fas fa-file-pdf"></i> Anteprima PDF
+                                {{-- Stessa icona dell'elenco Fatture di Vendita (Anteprima PDF) --}}
+                                <a href="{{ route('admin.invoices-sent.preview', $invoice['id']) }}"
+                                   target="_blank"
+                                   class="text-red-600 hover:text-red-900 transition-colors ml-2"
+                                   title="Anteprima PDF">
+                                    <i class="fa-regular fa-file-pdf text-lg"></i>
                                 </a>
                             @endif
                         </td>
@@ -289,11 +292,13 @@
                                 {{ \Illuminate\Support\Str::limit($activity->note ?? '-', 50) }}
                             </td>
                             <td class="px-4 py-3 text-center">
+                                {{-- Occhio nascosto: l'evento 'viewActivity' non ha nessun listener in questa pagina, quindi non apriva nulla.
                                 <button wire:click="$dispatch('viewActivity', { id: {{ $activity->id }} })"
                                         class="text-blue-600 hover:text-blue-800"
                                         title="Visualizza attività">
                                     <i class="fas fa-eye"></i>
                                 </button>
+                                --}}
                             </td>
                         </tr>
                         @empty

@@ -17,8 +17,8 @@ class CostCenterDetailTable extends Component
     public $dateFrom = '';
     public $dateTo = '';
     
-    // Tab attiva (invoices o activities)
-    public $activeTab = 'invoices';
+    // Tab attiva: sales, activities, purchases, ddt_purchases, ddt_sales, entries
+    public $activeTab = 'sales';
     
     // Filtri attività
     public $activitySearch = '';
@@ -55,6 +55,9 @@ class CostCenterDetailTable extends Component
     
     public function setActiveTab($tab)
     {
+        if (!in_array($tab, ['sales', 'activities', 'purchases', 'ddt_purchases', 'ddt_sales', 'entries'], true)) {
+            return;
+        }
         $this->activeTab = $tab;
     }
     
@@ -128,136 +131,108 @@ class CostCenterDetailTable extends Component
             : [];
     }
 
-    public function getInvoicesProperty()
+    /**
+     * Vendite (fatture emesse) del centro di costo nel periodo
+     */
+    public function getSalesInvoicesProperty()
     {
-        $query = InvoiceRow::with([
-                'invoiceReceived.entity',
-                'invoiceReceived.ownership',
-                'invoiceSent.entity',
-                'invoiceSent.ownership',
-                'service'
-            ])
-            ->where('id_cost_center', $this->costCenterId)
-            ->whereNull('invoice_row.deleted_at');
-        
-        // Filtro per data sulla fattura
-        if ($this->dateFrom && $this->dateTo) {
-            $query->where(function($q) {
-                // Fatture ricevute - usa data_invoice
-                $q->whereExists(function($sub) {
-                    $sub->select(DB::raw(1))
-                        ->from('invoices_received')
-                        ->whereColumn('invoices_received.id', 'invoice_row.document_id')
-                        ->where('invoice_row.document_type', 'invoice_received')
-                        ->whereBetween('invoices_received.data_invoice', [$this->dateFrom, $this->dateTo]);
-                })
-                // Fatture emesse - usa data_invoice
-                ->orWhereExists(function($sub) {
-                    $sub->select(DB::raw(1))
-                        ->from('invoices_sent')
-                        ->whereColumn('invoices_sent.id', 'invoice_row.document_id')
-                        ->where('invoice_row.document_type', 'invoice_sent')
-                        ->whereBetween('invoices_sent.data_invoice', [$this->dateFrom, $this->dateTo]);
-                });
-            });
-        } elseif ($this->dateFrom) {
-            $query->where(function($q) {
-                $q->whereExists(function($sub) {
-                    $sub->select(DB::raw(1))
-                        ->from('invoices_received')
-                        ->whereColumn('invoices_received.id', 'invoice_row.document_id')
-                        ->where('invoice_row.document_type', 'invoice_received')
-                        ->whereDate('invoices_received.data_invoice', '>=', $this->dateFrom);
-                })
-                ->orWhereExists(function($sub) {
-                    $sub->select(DB::raw(1))
-                        ->from('invoices_sent')
-                        ->whereColumn('invoices_sent.id', 'invoice_row.document_id')
-                        ->where('invoice_row.document_type', 'invoice_sent')
-                        ->whereDate('invoices_sent.data_invoice', '>=', $this->dateFrom);
-                });
-            });
-        } elseif ($this->dateTo) {
-            $query->where(function($q) {
-                $q->whereExists(function($sub) {
-                    $sub->select(DB::raw(1))
-                        ->from('invoices_received')
-                        ->whereColumn('invoices_received.id', 'invoice_row.document_id')
-                        ->where('invoice_row.document_type', 'invoice_received')
-                        ->whereDate('invoices_received.data_invoice', '<=', $this->dateTo);
-                })
-                ->orWhereExists(function($sub) {
-                    $sub->select(DB::raw(1))
-                        ->from('invoices_sent')
-                        ->whereColumn('invoices_sent.id', 'invoice_row.document_id')
-                        ->where('invoice_row.document_type', 'invoice_sent')
-                        ->whereDate('invoices_sent.data_invoice', '<=', $this->dateTo);
-                });
-            });
-        }
-        
-        // Ordina
-        $orderByField = $this->invoiceSortField === 'invoice_date' ? 'data_invoice' : 'total';
-        $orderByDirection = $this->invoiceSortDirection;
-        
-        // Raccogli i risultati e raggruppa per documento
-        $rows = $query->get();
-        
-        $invoices = [];
-        foreach ($rows as $row) {
-            $invoiceKey = $row->document_type . '_' . $row->document_id;
-            
-            if (!isset($invoices[$invoiceKey])) {
-                if ($row->document_type === 'invoice_received' && $row->invoiceReceived) {
-                    $invoice = $row->invoiceReceived;
-                    $invoices[$invoiceKey] = [
-                        'id' => $invoice->id,
-                        'type' => 'received',
-                        'number' => $invoice->n_invoice,
-                        'date' => $invoice->data_invoice,  // CORRETTO: data_invoice
-                        'entity_name' => $invoice->entity->ragione_sociale ?? ($invoice->entity->nome . ' ' . $invoice->entity->cognome),
-                        'ownership' => $invoice->ownership->RagAbbrev ?? $invoice->ownership->Rag_Soc_intest ?? '-',
-                        'total' => 0,
-                        'rows' => [],
-                        'attachments' => $this->attachmentUrls($invoice->attachment),
-                    ];
-                } elseif ($row->document_type === 'invoice_sent' && $row->invoiceSent) {
-                    $invoice = $row->invoiceSent;
-                    $invoices[$invoiceKey] = [
-                        'id' => $invoice->id,
-                        'type' => 'sent',
-                        'number' => $invoice->n_invoice,
-                        'date' => $invoice->data_invoice,  // CORRETTO: data_invoice
-                        'entity_name' => $invoice->entity->ragione_sociale ?? ($invoice->entity->nome . ' ' . $invoice->entity->cognome),
-                        'ownership' => $invoice->ownership->RagAbbrev ?? $invoice->ownership->Rag_Soc_intest ?? '-',
-                        'total' => 0,
-                        'rows' => []
-                    ];
-                }
-            }
-            
-            if (isset($invoices[$invoiceKey])) {
-                $invoices[$invoiceKey]['total'] += $row->total;
-                $invoices[$invoiceKey]['rows'][] = $row;
-            }
-        }
-        
-        // Converti in collection e ordina per data
-        $collection = collect($invoices);
-        
-        if ($orderByField === 'data_invoice') {
-            $collection = $collection->sortBy(function($item) use ($orderByDirection) {
-                return $item['date'];
-            }, SORT_REGULAR, $orderByDirection === 'desc');
-        } else {
-            $collection = $collection->sortBy(function($item) use ($orderByDirection) {
-                return $item['total'];
-            }, SORT_REGULAR, $orderByDirection === 'desc');
-        }
-        
-        return $collection;
+        return $this->buildInvoices('invoice_sent');
     }
-    
+
+    /**
+     * Acquisti (fatture ricevute) del centro di costo nel periodo
+     */
+    public function getPurchaseInvoicesProperty()
+    {
+        return $this->buildInvoices('invoice_received');
+    }
+
+    private function buildInvoices(string $docType)
+    {
+        $isSent = $docType === 'invoice_sent';
+        $docTable = $isSent ? 'invoices_sent' : 'invoices_received';
+        $relation = $isSent ? 'invoiceSent' : 'invoiceReceived';
+
+        $query = InvoiceRow::with([$relation . '.entity', $relation . '.ownership'])
+            ->where('id_cost_center', $this->costCenterId)
+            ->where('document_type', $docType)
+            ->whereNull('invoice_row.deleted_at');
+
+        if ($this->dateFrom || $this->dateTo) {
+            $query->whereExists(function ($sub) use ($docTable) {
+                $sub->select(DB::raw(1))
+                    ->from($docTable)
+                    ->whereColumn($docTable . '.id', 'invoice_row.document_id')
+                    ->when($this->dateFrom, fn($q) => $q->where($docTable . '.data_invoice', '>=', $this->dateFrom))
+                    ->when($this->dateTo, fn($q) => $q->where($docTable . '.data_invoice', '<=', $this->dateTo));
+            });
+        }
+
+        $invoices = [];
+        foreach ($query->get() as $row) {
+            $invoice = $row->{$relation};
+            if (!$invoice) {
+                continue;
+            }
+            $key = $row->document_id;
+            if (!isset($invoices[$key])) {
+                $invoices[$key] = [
+                    'id' => $invoice->id,
+                    'type' => $isSent ? 'sent' : 'received',
+                    'number' => $invoice->n_invoice,
+                    'date' => $invoice->data_invoice,
+                    'entity_name' => $invoice->entity->ragione_sociale ?? trim(($invoice->entity->nome ?? '') . ' ' . ($invoice->entity->cognome ?? '')),
+                    'ownership' => $invoice->ownership->RagAbbrev ?? $invoice->ownership->Rag_Soc_intest ?? '-',
+                    'total' => 0,
+                    'attachments' => $isSent ? [] : $this->attachmentUrls($invoice->attachment),
+                ];
+            }
+            $invoices[$key]['total'] += $row->total;
+        }
+
+        $desc = $this->invoiceSortDirection === 'desc';
+        $field = $this->invoiceSortField === 'invoice_date' ? 'date' : 'total';
+
+        return collect($invoices)->sortBy($field, SORT_REGULAR, $desc)->values();
+    }
+
+    /**
+     * DDT del centro di costo ('acquisto' | 'vendita') nel periodo
+     */
+    private function buildDdt(string $type)
+    {
+        return \App\Models\WarehouseDdt::with(['entity', 'ownership'])
+            ->where('type', $type)
+            ->where('id_cost_centers', $this->costCenterId)
+            ->when($this->dateFrom, fn($q) => $q->where('ddt_date', '>=', $this->dateFrom))
+            ->when($this->dateTo, fn($q) => $q->where('ddt_date', '<=', $this->dateTo))
+            ->orderBy('ddt_date', 'desc')
+            ->get();
+    }
+
+    public function getDdtPurchasesProperty()
+    {
+        return $this->buildDdt('acquisto');
+    }
+
+    public function getDdtSalesProperty()
+    {
+        return $this->buildDdt('vendita');
+    }
+
+    /**
+     * Movimenti di Prima Nota del centro di costo nel periodo
+     */
+    public function getEntriesProperty()
+    {
+        return \App\Models\AccountingEntry::with(['bankAccount', 'paymentMethod'])
+            ->where('id_cost_centers', $this->costCenterId)
+            ->when($this->dateFrom, fn($q) => $q->where('entry_date', '>=', $this->dateFrom))
+            ->when($this->dateTo, fn($q) => $q->where('entry_date', '<=', $this->dateTo))
+            ->orderBy('entry_date', 'desc')
+            ->get();
+    }
+
     /**
      * Attività giornaliere con personale per il centro di costo nel periodo
      */
@@ -308,25 +283,32 @@ class CostCenterDetailTable extends Component
     }
     
     /**
-     * Totali riepilogativi
+     * Totali riepilogativi (solo del tab attivo)
      */
     public function getTotalsProperty()
     {
-        $invoiceTotal = $this->invoices->sum('total');
-        
-        $activities = $this->activities;
-        $totalHa = $activities->sum('ha');
-        $totalOre = $activities->sum(function($act) {
-            return $act->staffDetails->sum('n_ore');
-        });
-        
-        return [
-            'invoice_total' => $invoiceTotal,
-            'total_ha' => $totalHa,
-            'total_ore' => $totalOre,
-        ];
+        $t = [];
+        switch ($this->activeTab) {
+            case 'sales':
+                $t['invoice_total'] = $this->salesInvoices->sum('total');
+                break;
+            case 'purchases':
+                $t['invoice_total'] = $this->purchaseInvoices->sum('total');
+                break;
+            case 'activities':
+                $acts = $this->activities;
+                $t['total_ha'] = $acts->sum('ha');
+                $t['total_ore'] = $acts->sum(fn($act) => $act->staffDetails->sum('n_ore'));
+                break;
+            case 'entries':
+                $e = $this->entries;
+                $t['in'] = $e->where('type', 'entrata')->sum('amount');
+                $t['out'] = $e->where('type', 'uscita')->sum('amount');
+                break;
+        }
+        return $t;
     }
-    
+
     public function getFormattedDateFromAttribute()
     {
         return $this->dateFrom ? Carbon::parse($this->dateFrom)->format('d/m/Y') : '-';
@@ -339,12 +321,21 @@ class CostCenterDetailTable extends Component
     
     public function render()
     {
-        return view('livewire.admin.cost-center-detail-table', [
-            'invoices' => $this->invoices,
-            'activities' => $this->activities,
-            'servicesList' => $this->servicesList,
-            'staffList' => $this->staffList,
-            'totals' => $this->totals,
-        ]);
+        // Carica SOLO i dati del tab attivo (gli altri tab si caricano al clic)
+        $data = ['totals' => $this->totals];
+        switch ($this->activeTab) {
+            case 'sales':      $data['salesInvoices'] = $this->salesInvoices; break;
+            case 'purchases':  $data['purchaseInvoices'] = $this->purchaseInvoices; break;
+            case 'ddt_purchases': $data['ddtList'] = $this->ddtPurchases; break;
+            case 'ddt_sales':  $data['ddtList'] = $this->ddtSales; break;
+            case 'entries':    $data['entries'] = $this->entries; break;
+            case 'activities':
+                $data['activities'] = $this->activities;
+                $data['servicesList'] = $this->servicesList;
+                $data['staffList'] = $this->staffList;
+                break;
+        }
+
+        return view('livewire.admin.cost-center-detail-table', $data);
     }
 }

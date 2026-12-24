@@ -52,28 +52,45 @@
         </div> --}}
     </div>
 
-    <!-- Tabs Navigation -->
-    <div class="border-b border-gray-200 mb-6">
-        <nav class="flex gap-4">
-            <button 
-                wire:click="setActiveTab('invoices')"
-                class="px-4 py-2 font-medium transition-colors {{ $activeTab === 'invoices' ? 'text-lime-600 border-b-2 border-lime-600' : 'text-gray-500 hover:text-gray-700' }}">
-                <i class="fas fa-file-invoice-dollar mr-2"></i>
-                Fatture
-                <span class="ml-1 text-xs bg-gray-100 rounded-full px-2 py-0.5">{{ $invoices->count() }}</span>
+    <!-- Tabs Navigation (ogni tab viene caricato solo quando si clicca) -->
+    <div class="border-b border-gray-200 mb-6 overflow-x-auto">
+        <nav class="flex gap-2 sm:gap-4">
+            <button type="button" wire:click="setActiveTab('sales')" wire:loading.attr="disabled" wire:target="setActiveTab"
+                class="px-4 py-2 font-medium whitespace-nowrap transition-colors {{ $activeTab === 'sales' ? 'text-lime-600 border-b-2 border-lime-600' : 'text-gray-500 hover:text-gray-700' }}">
+                <i class="fa-solid fa-briefcase mr-2"></i>Vendite
             </button>
-            <button 
-                wire:click="setActiveTab('activities')"
-                class="px-4 py-2 font-medium transition-colors {{ $activeTab === 'activities' ? 'text-lime-600 border-b-2 border-lime-600' : 'text-gray-500 hover:text-gray-700' }}">
-                <i class="fas fa-tasks mr-2"></i>
-                Attività
-                <span class="ml-1 text-xs bg-gray-100 rounded-full px-2 py-0.5">{{ $activities->count() }}</span>
+            <button type="button" wire:click="setActiveTab('activities')" wire:loading.attr="disabled" wire:target="setActiveTab"
+                class="px-4 py-2 font-medium whitespace-nowrap transition-colors {{ $activeTab === 'activities' ? 'text-lime-600 border-b-2 border-lime-600' : 'text-gray-500 hover:text-gray-700' }}">
+                <i class="fa-solid fa-person-digging mr-2"></i>Attività
+            </button>
+            <button type="button" wire:click="setActiveTab('purchases')" wire:loading.attr="disabled" wire:target="setActiveTab"
+                class="px-4 py-2 font-medium whitespace-nowrap transition-colors {{ $activeTab === 'purchases' ? 'text-lime-600 border-b-2 border-lime-600' : 'text-gray-500 hover:text-gray-700' }}">
+                <i class="fa-solid fa-dolly mr-2"></i>Acquisti
+            </button>
+            <button type="button" wire:click="setActiveTab('ddt_purchases')" wire:loading.attr="disabled" wire:target="setActiveTab"
+                class="px-4 py-2 font-medium whitespace-nowrap transition-colors {{ $activeTab === 'ddt_purchases' ? 'text-lime-600 border-b-2 border-lime-600' : 'text-gray-500 hover:text-gray-700' }}">
+                <i class="fa-solid fa-truck-ramp-box mr-2"></i>DDT Acquisto
+            </button>
+            <button type="button" wire:click="setActiveTab('ddt_sales')" wire:loading.attr="disabled" wire:target="setActiveTab"
+                class="px-4 py-2 font-medium whitespace-nowrap transition-colors {{ $activeTab === 'ddt_sales' ? 'text-lime-600 border-b-2 border-lime-600' : 'text-gray-500 hover:text-gray-700' }}">
+                <i class="fa-solid fa-truck-ramp-box mr-2"></i>DDT Vendita
+            </button>
+            <button type="button" wire:click="setActiveTab('entries')" wire:loading.attr="disabled" wire:target="setActiveTab"
+                class="px-4 py-2 font-medium whitespace-nowrap transition-colors {{ $activeTab === 'entries' ? 'text-lime-600 border-b-2 border-lime-600' : 'text-gray-500 hover:text-gray-700' }}">
+                <i class="fa-solid fa-book mr-2"></i>Prima Nota
             </button>
         </nav>
     </div>
 
-    <!-- TAB FATTURE -->
-    @if($activeTab === 'invoices')
+    <div wire:loading.flex wire:target="setActiveTab" class="items-center justify-center py-6 text-gray-500">
+        <i class="fas fa-spinner fa-spin mr-2"></i> Caricamento...
+    </div>
+
+    <div wire:loading.remove wire:target="setActiveTab">
+
+    <!-- TAB VENDITE / ACQUISTI -->
+    @if(in_array($activeTab, ['sales', 'purchases']))
+    @php $list = $activeTab === 'sales' ? $salesInvoices : $purchaseInvoices; @endphp
     <div class="bg-white rounded-lg shadow overflow-hidden border border-gray-200">
         <div class="overflow-x-auto">
             <table class="min-w-full divide-y divide-gray-200">
@@ -89,7 +106,7 @@
                             </div>
                         </th>
                         <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">N. Fattura</th>
-                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Cliente / Fornitore</th>
+                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">{{ $activeTab === 'sales' ? 'Cliente' : 'Fornitore' }}</th>
                         <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Proprietà</th>
                         <th class="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase cursor-pointer hover:bg-gray-100" 
                             wire:click="sortInvoicesBy('total')">
@@ -104,7 +121,7 @@
                     </tr>
                 </thead>
                 <tbody class="bg-white divide-y divide-gray-200">
-                    @forelse($invoices as $invoice)
+                    @forelse($list as $invoice)
                     <tr class="hover:bg-gray-50">
                         <td class="px-4 py-3 text-sm whitespace-nowrap">
                             {{ \Carbon\Carbon::parse($invoice['date'])->format('d/m/Y') }}
@@ -158,17 +175,120 @@
                     <tr>
                         <td colspan="6" class="px-4 py-12 text-center text-gray-500">
                             <i class="fas fa-file-invoice text-gray-300 text-4xl mb-2 block"></i>
-                            Nessuna fattura trovata per questo centro di costo nel periodo selezionato
+                            Nessun documento trovato per questo centro di costo nel periodo selezionato
                         </td>
                     </tr>
                     @endforelse
                 </tbody>
-                @if($invoices->count() > 0)
+                @if($list->count() > 0)
                 <tfoot class="bg-gray-50 border-t border-gray-200">
                     <tr>
-                        <td colspan="4" class="px-4 py-3 text-right font-bold text-gray-700">TOTALE FATTURE:</td>
+                        <td colspan="4" class="px-4 py-3 text-right font-bold text-gray-700">TOTALE:</td>
                         <td class="px-4 py-3 text-right font-bold text-lime-600">
                             € {{ number_format($totals['invoice_total'], 2, ',', '.') }}
+                        </td>
+                        <td></td>
+                    </tr>
+                </tfoot>
+                @endif
+            </table>
+        </div>
+    </div>
+    @endif
+
+    <!-- TAB DDT -->
+    @if(in_array($activeTab, ['ddt_purchases', 'ddt_sales']))
+    <div class="bg-white rounded-lg shadow overflow-hidden border border-gray-200">
+        <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-gray-200">
+                <thead class="bg-gray-50">
+                    <tr>
+                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Data</th>
+                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">N. DDT</th>
+                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">{{ $activeTab === 'ddt_sales' ? 'Cliente' : 'Fornitore' }}</th>
+                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Proprietà</th>
+                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Causale</th>
+                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Stato</th>
+                        <th class="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase">Azioni</th>
+                    </tr>
+                </thead>
+                <tbody class="bg-white divide-y divide-gray-200">
+                    @forelse($ddtList as $ddt)
+                    <tr class="hover:bg-gray-50">
+                        <td class="px-4 py-3 text-sm whitespace-nowrap">{{ $ddt->ddt_date ? \Carbon\Carbon::parse($ddt->ddt_date)->format('d/m/Y') : '-' }}</td>
+                        <td class="px-4 py-3 text-sm font-mono font-medium">{{ $ddt->ddt_number }}</td>
+                        <td class="px-4 py-3 text-sm">{{ $ddt->entity->ragione_sociale ?? trim(($ddt->entity->nome ?? '') . ' ' . ($ddt->entity->cognome ?? '')) ?: '-' }}</td>
+                        <td class="px-4 py-3 text-sm">{{ $ddt->ownership->RagAbbrev ?? $ddt->ownership->Rag_Soc_intest ?? '-' }}</td>
+                        <td class="px-4 py-3 text-sm">{{ $ddt->causale ?: '-' }}</td>
+                        <td class="px-4 py-3 text-sm">
+                            <span class="px-2 py-1 rounded-full text-xs font-medium {{ $ddt->status_badge_class }}">{{ $ddt->status_label }}</span>
+                        </td>
+                        <td class="px-4 py-3 text-center whitespace-nowrap">
+                            <a href="{{ route('admin.warehouse.ddt-pdf', $ddt->id) }}" target="_blank"
+                               class="text-red-600 hover:text-red-900 transition-colors" title="PDF DDT">
+                                <i class="fa-regular fa-file-pdf text-lg"></i>
+                            </a>
+                        </td>
+                    </tr>
+                    @empty
+                    <tr>
+                        <td colspan="7" class="px-4 py-12 text-center text-gray-500">
+                            <i class="fa-solid fa-truck-ramp-box text-gray-300 text-4xl mb-2 block"></i>
+                            Nessun DDT trovato per questo centro di costo nel periodo selezionato
+                        </td>
+                    </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+    </div>
+    @endif
+
+    <!-- TAB PRIMA NOTA -->
+    @if($activeTab === 'entries')
+    <div class="bg-white rounded-lg shadow overflow-hidden border border-gray-200">
+        <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-gray-200">
+                <thead class="bg-gray-50">
+                    <tr>
+                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Data</th>
+                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Descrizione</th>
+                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Entità</th>
+                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Tipo</th>
+                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Conto bancario</th>
+                        <th class="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase">Importo</th>
+                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Metodo di pagamento</th>
+                    </tr>
+                </thead>
+                <tbody class="bg-white divide-y divide-gray-200">
+                    @forelse($entries as $entry)
+                    <tr class="hover:bg-gray-50">
+                        <td class="px-4 py-3 text-sm whitespace-nowrap">{{ $entry->entry_date ? \Carbon\Carbon::parse($entry->entry_date)->format('d/m/Y') : '-' }}</td>
+                        <td class="px-4 py-3 text-sm">{{ $entry->description }}</td>
+                        <td class="px-4 py-3 text-sm">{{ $entry->entity_name }}</td>
+                        <td class="px-4 py-3 text-sm">
+                            <span class="px-2 py-1 rounded-full text-xs font-medium {{ $entry->type_badge_class }}">{{ $entry->type_label }}</span>
+                        </td>
+                        <td class="px-4 py-3 text-sm">{{ $entry->bankAccount->name ?? '-' }}</td>
+                        <td class="px-4 py-3 text-sm text-right font-medium">€ {{ number_format($entry->amount, 2, ',', '.') }}</td>
+                        <td class="px-4 py-3 text-sm">{{ $entry->paymentMethod->name ?? '-' }}</td>
+                    </tr>
+                    @empty
+                    <tr>
+                        <td colspan="7" class="px-4 py-12 text-center text-gray-500">
+                            <i class="fa-solid fa-book text-gray-300 text-4xl mb-2 block"></i>
+                            Nessun movimento di Prima Nota per questo centro di costo nel periodo selezionato
+                        </td>
+                    </tr>
+                    @endforelse
+                </tbody>
+                @if($entries->count() > 0)
+                <tfoot class="bg-gray-50 border-t border-gray-200">
+                    <tr>
+                        <td colspan="5" class="px-4 py-3 text-right font-bold text-gray-700">Entrate / Uscite:</td>
+                        <td class="px-4 py-3 text-right font-bold">
+                            <span class="text-green-600">€ {{ number_format($totals['in'] ?? 0, 2, ',', '.') }}</span><br>
+                            <span class="text-red-600">€ {{ number_format($totals['out'] ?? 0, 2, ',', '.') }}</span>
                         </td>
                         <td></td>
                     </tr>
@@ -316,4 +436,6 @@
         </div>
     </div>
     @endif
+
+    </div>
 </div>

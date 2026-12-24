@@ -89,7 +89,6 @@
                             </div>
                         </th>
                         <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">N. Fattura</th>
-                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Tipo</th>
                         <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Cliente / Fornitore</th>
                         <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Proprietà</th>
                         <th class="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase cursor-pointer hover:bg-gray-100" 
@@ -112,17 +111,6 @@
                         </td>
                         <td class="px-4 py-3 text-sm font-mono font-medium">
                             {{ $invoice['number'] }}
-                        </td>
-                        <td class="px-4 py-3 text-sm">
-                            @if($invoice['type'] === 'received')
-                                <span class="px-2 py-1 rounded-full text-xs bg-blue-100 text-blue-800">
-                                    <i class="fas fa-arrow-down mr-1"></i> Acquisto
-                                </span>
-                            @else
-                                <span class="px-2 py-1 rounded-full text-xs bg-green-100 text-green-800">
-                                    <i class="fas fa-arrow-up mr-1"></i> Vendita
-                                </span>
-                            @endif
                         </td>
                         <td class="px-4 py-3 text-sm">
                             {{ $invoice['entity_name'] }}
@@ -168,7 +156,7 @@
                     </tr>
                     @empty
                     <tr>
-                        <td colspan="7" class="px-4 py-12 text-center text-gray-500">
+                        <td colspan="6" class="px-4 py-12 text-center text-gray-500">
                             <i class="fas fa-file-invoice text-gray-300 text-4xl mb-2 block"></i>
                             Nessuna fattura trovata per questo centro di costo nel periodo selezionato
                         </td>
@@ -178,7 +166,7 @@
                 @if($invoices->count() > 0)
                 <tfoot class="bg-gray-50 border-t border-gray-200">
                     <tr>
-                        <td colspan="5" class="px-4 py-3 text-right font-bold text-gray-700">TOTALE FATTURE:</td>
+                        <td colspan="4" class="px-4 py-3 text-right font-bold text-gray-700">TOTALE FATTURE:</td>
                         <td class="px-4 py-3 text-right font-bold text-lime-600">
                             € {{ number_format($totals['invoice_total'], 2, ',', '.') }}
                         </td>

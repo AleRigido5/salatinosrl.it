@@ -427,6 +427,7 @@
     // Per Agricola Salatino srl (id 5) si usa il logo storico; se un'azienda non ha il suo file
     // non si mostra nessun logo (meglio che mostrare quello di un'altra societa').
     $logoPath = null;
+    $logoStyle = 'width: 230px; height: auto;'; // loghi caricati: larghezza fissa, altezza proporzionale
     foreach (['png', 'jpg', 'jpeg'] as $logoExt) {
         $candidate = public_path('images/logos/ownership-' . $invoice->id_ownership . '.' . $logoExt);
         if (file_exists($candidate)) {
@@ -436,6 +437,7 @@
     }
     if (!$logoPath && (int) $invoice->id_ownership === 5) {
         $logoPath = public_path('images/logo-pdf-ddt.png');
+        $logoStyle = ''; // logo storico: dimensione naturale, come prima
     }
 @endphp
 
@@ -443,7 +445,7 @@
 <div class="header">
     <div class="header-left">
         @if($logoPath && file_exists($logoPath))
-            <img src="{{ $logoPath }}" alt="Logo">
+            <img src="{{ $logoPath }}" alt="Logo" @if($logoStyle) style="{{ $logoStyle }}" @endif>
         @endif
     </div>
     <div class="header-right">

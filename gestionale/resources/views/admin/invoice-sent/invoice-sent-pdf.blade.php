@@ -261,8 +261,9 @@
         /* IBAN monospace */
         .iban-mono {
             font-family: 'DejaVu Sans Mono', monospace;
-            font-size: 7.5pt;
+            font-size: 7pt;
             font-weight: 700;
+            white-space: nowrap;
         }
 
         /* ===== PRIVACY / NOTE LEGALI (stile DDT compatto) ===== */
@@ -271,7 +272,7 @@
             font-weight: 400;
             color: #555;
             line-height: 1.4;
-            margin-top: 12px;
+            margin-top: 8px;
             border: 0.8pt solid #e0e4e0;
             padding: 5px 8px;
             background-color: #fafbf9;
@@ -287,7 +288,7 @@
         .signatures {
             display: table;
             width: 100%;
-            margin-top: 55px;
+            margin-top: 26px;
             border-top: 0.75pt solid #ccc;
             padding-top: 5px;
         }
@@ -305,8 +306,8 @@
         .page-footer {
             display: table;
             width: 100%;
-            margin-top: 14px;
-            padding-top: 6px;
+            margin-top: 8px;
+            padding-top: 4px;
             border-top: 0.5pt solid #eee;
         }
         .page-footer-left {
@@ -594,7 +595,8 @@
     </table>
 </div>
 
-<!-- PRIVACY / NOTE LEGALI -->
+<!-- PRIVACY / NOTE LEGALI + FIRME + FOOTER: restano insieme sulla stessa pagina -->
+<div style="page-break-inside: avoid;">
 <div class="privacy">
     <div class="privacy-title">INFORMATIVA AI SENSI DELL'ART. 13 DLGS 196/2003</div>
     I dati personali sono raccolti direttamente presso gli interessati e sono trattati nell'ambito della normale attività amministrativa dell'azienda
@@ -608,7 +610,7 @@
     @endif
 </div>
 
-<div style="font-size: 6.5pt; color: #666; margin-top: 8px; line-height: 1.4;">
+<div style="font-size: 6.2pt; color: #666; margin-top: 5px; line-height: 1.3;">
     <strong>NB.</strong> {{ $companyData['name'] }} si riserva la proprietà di tutta la merce fornita e descritta con il presente documento sino al pagamento
     integrale del prezzo e degli interessi eventualmente maturati. Vogliate controllare l'esattezza dei dati anagrafici da Voi forniti e
     riportati al fine di comunicare eventuali errori o integrazioni, la {{ $companyData['name'] }} trascorsi 3gg dalla data fattura riterrà
@@ -630,6 +632,7 @@
         &nbsp; P.IVA: {{ $companyData['vat'] }}
         @if($companyData['email'])&nbsp; Email: {{ $companyData['email'] }}@endif
     </div>
+</div>
 </div>
 
 </body>

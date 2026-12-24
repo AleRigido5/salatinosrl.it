@@ -130,7 +130,7 @@
         }
         .box {
             display: table-cell;
-            width: 50%;
+            width: 33.33%;
             vertical-align: top;
             padding-right: 20px;
         }
@@ -488,8 +488,8 @@
             <div class="box-title">{{ $invoice->customer_name }}</div>
         @endif
     </div>
-    @if($invoice->causale || $invoice->sdi_id)
     <div class="box">
+        @if($invoice->causale || $invoice->sdi_id)
         <div class="box-label">Dati Fattura</div>
         <div class="box-line">
             @if($invoice->causale)
@@ -499,8 +499,27 @@
                 <strong>SDI ID:</strong> <span class="font-mono" style="font-size:7.5pt;">{{ $invoice->sdi_id }}</span>
             @endif
         </div>
+        @endif
     </div>
-    @endif
+    <div class="box">
+        <div class="box-label">Condizioni di pagamento</div>
+        <div class="box-line" style="margin-bottom: 8px;">{{ $firstPayment->payment_method_label ?? 'Bonifico bancario' }}</div>
+
+        <div class="box-label">Riferimenti bancari</div>
+        <div class="box-line">
+            @if($bankIban)
+                @if($bankName)
+                    <strong>{{ $bankName }}</strong><br>
+                @endif
+                <span class="iban-mono">IBAN: {{ $bankIban }}</span>
+                @if($bankHolder)
+                    <br>Intestato a: {{ $bankHolder }}
+                @endif
+            @else
+                <span style="color:#999;">Riferimenti bancari non disponibili</span>
+            @endif
+        </div>
+    </div>
 </div>
 
 <!-- TABELLA RIGHE -->
@@ -571,47 +590,6 @@
         </tr>
         @endif
     </table>
-</div>
-
-<!-- DATI DI PAGAMENTO -->
-<div class="footer-info">
-    <div class="footer-info-row">
-        <div class="footer-info-cell">
-            <div class="footer-info-label">Condizioni di pagamento</div>
-            <div class="footer-info-value">{{ $firstPayment->payment_method_label ?? 'Bonifico bancario' }}</div>
-        </div>
-        <div class="footer-info-cell">
-            <div class="footer-info-label">Scadenza</div>
-            <div class="footer-info-value">{{ $firstPayment->due_date ? $firstPayment->due_date->format('d/m/Y') : 'Vedi scadenze' }}</div>
-        </div>
-    </div>
-    <div class="footer-info-row">
-        <div class="footer-info-cell">
-            <div class="footer-info-label">Riferimenti bancari</div>
-            <div class="footer-info-value">
-                @if($bankIban)
-                    @if($bankName)
-                        <strong>{{ $bankName }}</strong><br>
-                    @endif
-                    <span class="iban-mono">IBAN: {{ $bankIban }}</span>
-                    @if($bankHolder)
-                        <br>Intestato a: {{ $bankHolder }}
-                    @endif
-                @else
-                    <span style="color:#999;">Riferimenti bancari non disponibili</span>
-                @endif
-            </div>
-        </div>
-        <div class="footer-info-cell">
-            <div class="footer-info-label">Stato fattura</div>
-            <div class="footer-info-value">
-                @php
-                    $statusMap = ['draft' => 'Bozza', 'issued' => 'Emessa', 'approved' => 'Approvata', 'paid' => 'Pagata'];
-                @endphp
-                {{ $statusMap[$invoice->status] ?? $invoice->status }}
-            </div>
-        </div>
-    </div>
 </div>
 
 <!-- PRIVACY / NOTE LEGALI -->

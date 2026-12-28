@@ -3,20 +3,21 @@
 <head>
     <meta charset="utf-8">
     <style>
+        @page { margin: 22px 14px 22px 14px; }
         * { margin: 0; padding: 0; box-sizing: border-box; }
 
         body {
             font-family: DejaVu Sans, sans-serif;
             font-size: 9pt;
             color: #333;
-            padding: 20px 24px;
+            padding: 0 14px;
         }
 
         /* ===== HEADER ===== */
         .header {
             display: table;
             width: 100%;
-            margin-bottom: 14px;
+            margin-bottom: 8px;
         }
         .header-left {
             display: table-cell;
@@ -49,8 +50,8 @@
             display: table;
             width: 100%;
             background-color: #dbe6f0;
-            padding: 9px 14px;
-            margin-bottom: 14px;
+            padding: 6px 14px;
+            margin-bottom: 8px;
         }
         .title-bar-left {
             display: table-cell;
@@ -110,7 +111,7 @@
         table.rows thead th {
             background-color: #f2f2f2;
             text-align: left;
-            padding: 6px 8px;
+            padding: 4px 8px;
             font-size: 7.5pt;
             font-weight: bold;
             color: #555;
@@ -118,7 +119,7 @@
             border-bottom: 0.75pt solid #ddd;
         }
         table.rows tbody td {
-            padding: 7px 8px;
+            padding: 4px 8px;
             font-size: 8.5pt;
             color: #333;
             border-bottom: 0.5pt solid #f0f0f0;
@@ -129,7 +130,7 @@
         .footer-info {
             display: table;
             width: 100%;
-            margin-top: 10px;
+            margin-top: 6px;
         }
         .footer-info-row {
             display: table-row;
@@ -137,7 +138,7 @@
         .footer-info-cell {
             display: table-cell;
             width: 50%;
-            padding: 5px 10px 5px 0;
+            padding: 3px 10px 3px 0;
             border-bottom: 0.5pt solid #eee;
             vertical-align: top;
         }
@@ -155,7 +156,7 @@
         .footer-info-cell-full {
             display: table-cell;
             width: 100%;
-            padding: 5px 0;
+            padding: 3px 0;
             border-bottom: 0.5pt solid #eee;
         }
 
@@ -163,13 +164,12 @@
         .signatures {
             display: table;
             width: 100%;
-            margin-top: 55px;
+            margin-top: 40px;
             border-top: 0.75pt solid #ccc;
             padding-top: 5px;
         }
         .signature-cell {
             display: table-cell;
-            width: 33.33%;
             text-align: center;
             font-size: 7.5pt;
             color: #999;
@@ -181,7 +181,7 @@
         .page-footer {
             display: table;
             width: 100%;
-            margin-top: 14px;
+            margin-top: 6px;
             padding-top: 6px;
             border-top: 0.5pt solid #eee;
         }
@@ -328,10 +328,13 @@
 </div>
 
 <!-- FIRME -->
-<div class="signatures">
-    <div class="signature-cell">Data e firma mittente</div>
-    <div class="signature-cell">Data e firma destinatario</div>
-    <div class="signature-cell">Data e firma corriere</div>
+@php $hasVettore = $ddt->trasporto_a_mezzo === 'vettore'; @endphp
+<div class="signatures" style="page-break-inside: avoid;">
+    <div class="signature-cell" style="width: {{ $hasVettore ? '33.33%' : '50%' }};">Data e firma mittente</div>
+    <div class="signature-cell" style="width: {{ $hasVettore ? '33.33%' : '50%' }};">Data e firma destinatario</div>
+    @if($hasVettore)
+    <div class="signature-cell" style="width: 33.33%;">Data e firma vettore</div>
+    @endif
 </div>
 
 <!-- FOOTER PAGINA -->

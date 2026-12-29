@@ -62,7 +62,7 @@ class InvoiceSentCreateController extends Controller
                 $taxable = $this->parseItalianNumber($row['taxable_amount'] ?? 0);
                 
                 $quantity = max(0, $quantity);
-                $unitPrice = max(0, $unitPrice);
+                // Il prezzo unitario può essere negativo (righe "a detrarre", es. storno di una fattura precedente)
                 $discount = max(0, min(100, $discount));
                 
                 $processedRows[] = [
@@ -123,7 +123,7 @@ class InvoiceSentCreateController extends Controller
                 'rows' => 'required|array|min:1',
                 'rows.*.description' => 'required|string',
                 'rows.*.quantity' => 'required|numeric|min:0',
-                'rows.*.unit_price' => 'required|numeric|min:0',
+                'rows.*.unit_price' => 'required|numeric',
                 'rows.*.vat_rate_id' => 'nullable|exists:vat_rates,id',
                 'payments' => 'array|nullable',
                 'payments.*.amount' => 'numeric|min:0',

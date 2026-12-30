@@ -365,6 +365,7 @@
                                     @endif
                                 </div>
                             </th>
+                            <th class="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase">Costo personale</th>
                             <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Rif. Fattura</th>
                             <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Note</th>
                             <th class="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase">Azioni</th>
@@ -393,6 +394,9 @@
                             <td class="px-4 py-3 text-sm text-right font-medium">
                                 {{ number_format($activity->ha ?? 0, 2) }}
                             </td>
+                            <td class="px-4 py-3 text-sm text-right font-medium whitespace-nowrap">
+                                € {{ number_format($activity->staffDetails->sum(fn($d) => $d->total_cost), 2, ',', '.') }}
+                            </td>
                             <td class="px-4 py-3 text-sm">
                                 {{ $activity->invoice_references ?? '-' }}
                             </td>
@@ -411,7 +415,7 @@
                         </tr>
                         @empty
                         <tr>
-                            <td colspan="7" class="px-4 py-12 text-center text-gray-500">
+                            <td colspan="8" class="px-4 py-12 text-center text-gray-500">
                                 <i class="fas fa-tasks text-gray-300 text-4xl mb-2 block"></i>
                                 Nessuna attività trovata per questo centro di costo nel periodo selezionato
                             </td>
@@ -424,6 +428,9 @@
                             <td colspan="3" class="px-4 py-3 text-right font-bold text-gray-700">TOTALI:</td>
                             <td class="px-4 py-3 text-right font-bold text-lime-600">
                                 {{ number_format($totals['total_ha'], 2) }} ha
+                            </td>
+                            <td class="px-4 py-3 text-right font-bold text-gray-800 whitespace-nowrap">
+                                € {{ number_format($totals['total_cost'] ?? 0, 2, ',', '.') }}
                             </td>
                             <td colspan="3" class="px-4 py-3 text-right font-bold text-blue-600">
                                 Totale Ore: {{ number_format($totals['total_ore'], 1) }} h

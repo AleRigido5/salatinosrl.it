@@ -299,6 +299,7 @@ class CostCenterDetailTable extends Component
                 $acts = $this->activities;
                 $t['total_ha'] = $acts->sum('ha');
                 $t['total_ore'] = $acts->sum(fn($act) => $act->staffDetails->sum('n_ore'));
+                $t['total_cost'] = $acts->sum(fn($act) => $act->staffDetails->sum(fn($d) => $d->total_cost));
                 break;
             case 'entries':
                 $e = $this->entries;

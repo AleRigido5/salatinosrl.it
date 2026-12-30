@@ -271,7 +271,7 @@ class InvoicePaymentsSentTable extends Component
     {
         $this->closingInvoiceId = $invoiceId;
         $this->closeInvoiceSearch = '';
-        $this->creditNoteResults = new Collection();
+        $this->loadCreditNoteCandidates();
     }
 
     public function closeCloseModal(): void
@@ -282,32 +282,41 @@ class InvoicePaymentsSentTable extends Component
     }
 
     /**
-     * FIX: la ricerca controllava solo type_invoice = 'TD04', escludendo
-     * di fatto qualunque nota di credito salvata con un codice diverso
-     * (es. TD08), che quindi non compariva mai — indipendentemente dalla
-     * lunghezza del testo digitato. Ora usa whereIn su tutti i tipi
-     * documento trattati come nota di credito nel resto del gestionale.
+     * Note di credito disponibili per la fattura che si sta chiudendo.
      *
-     * NOTA: se dopo questo fix una NC specifica continua a non comparire,
-     * le cause più probabili sono altre due, entrambe intenzionali nella
-     * query:
-     * 1) closes_invoice_id già valorizzato -> la NC risulta già collegata
-     *    a un'altra fattura e viene esclusa (whereNull).
-     * 2) il numero digitato non corrisponde esattamente al valore salvato
-     *    in n_invoice (es. sta in un campo diverso, come n_invoice_ext).
+     * FIX "NC a una cifra": prima la ricerca (es. "9") cercava in TUTTE le note
+     * di credito di tutti i clienti con LIKE '%9%' e ne prendeva solo 10 senza
+     * un ordine preciso, quindi la NC giusta (es. 9/2026) poteva restare fuori.
+     * Ora si guardano solo le NC dello STESSO cliente e della STESSA proprietà
+     * della fattura, ancora non collegate; l'elenco compare subito all'apertura
+     * del modal e la digitazione serve solo a restringerlo.
      */
-    public function updatedCloseInvoiceSearch(): void
+    private function loadCreditNoteCandidates(): void
     {
-        if (strlen(trim($this->closeInvoiceSearch)) < 1) {
-            $this->creditNoteResults = new Collection();
+        $this->creditNoteResults = new Collection();
+
+        if (!$this->closingInvoiceId) {
             return;
         }
 
         try {
+            $invoice = InvoiceSent::find($this->closingInvoiceId);
+            if (!$invoice) {
+                return;
+            }
+
+            $search = trim($this->closeInvoiceSearch);
+
             $this->creditNoteResults = InvoiceSent::whereIn('type_invoice', self::CREDIT_NOTE_TYPES)
-                ->where('n_invoice', 'like', '%' . $this->closeInvoiceSearch . '%')
+                ->where('id_entities', $invoice->id_entities)
+                ->where('id_ownership', $invoice->id_ownership)
                 ->whereNull('closes_invoice_id')
-                ->limit(10)
+                ->when($search !== '', fn($q) => $q->where(function ($sq) use ($search) {
+                    $sq->where('n_invoice', 'like', '%' . $search . '%')
+                       ->orWhere('n_invoice_ext', 'like', '%' . $search . '%');
+                }))
+                ->orderByDesc('data_invoice')
+                ->limit(30)
                 ->get();
         } catch (\Throwable $e) {
             \Illuminate\Support\Facades\Log::error('Errore ricerca nota di credito vendite: ' . $e->getMessage());
@@ -316,6 +325,18 @@ class InvoicePaymentsSentTable extends Component
         }
     }
 
+    public function updatedCloseInvoiceSearch(): void
+    {
+        $this->loadCreditNoteCandidates();
+    }
+
+    /**
+     * Applica una nota di credito a una fattura, anche per un IMPORTO PARZIALE.
+     * Si abbina il minore tra il residuo della fattura e quanto resta della NC:
+     * - la fattura si chiude solo se il residuo va a zero, altrimenti resta
+     *   "parzialmente pagata" col residuo corretto (es. 2.420 - 820 = 1.600);
+     * - la NC si chiude solo se è stata usata per intero.
+     */
     public function closeInvoiceWithCreditNote(int $creditNoteId): void
     {
         if (!$this->closingInvoiceId) {
@@ -327,31 +348,75 @@ class InvoicePaymentsSentTable extends Component
             $invoice = InvoiceSent::findOrFail($this->closingInvoiceId);
             $creditNote = InvoiceSent::findOrFail($creditNoteId);
 
-            // Collega la nota di credito alla fattura che chiude
-            $creditNote->update(['closes_invoice_id' => $invoice->id]);
+            if ((int) $creditNote->id_entities !== (int) $invoice->id_entities
+                || (int) $creditNote->id_ownership !== (int) $invoice->id_ownership) {
+                throw new \Exception('La nota di credito deve essere dello stesso cliente e della stessa proprietà della fattura.');
+            }
 
-            // Chiudi tutte le scadenze della fattura originale
-            $invoice->payments()->get()->each(function ($payment) {
-                $payment->skipAutoStatus = true;
-                $payment->paid_amount = $payment->amount;
-                $payment->status = 'closed_credit_note';
-                $payment->paid_at = now();
-                $payment->save();
-            });
+            $invoicePayments = $invoice->payments()->orderBy('due_date')->get();
+            $ncPayments = $creditNote->payments()->orderBy('due_date')->get();
 
-            // Chiudi anche le scadenze della nota di credito stessa
-            $creditNote->payments()->get()->each(function ($payment) {
+            $invoiceResidual = $invoicePayments->sum(fn($p) => max(0, (float) $p->amount - (float) $p->paid_amount));
+            $ncRemaining = $ncPayments->sum(fn($p) => max(0, abs((float) $p->amount) - abs((float) $p->paid_amount)));
+            if ($ncPayments->isEmpty()) {
+                $ncRemaining = abs((float) $creditNote->importo_totale);
+            }
+
+            $toAllocate = round(min($invoiceResidual, $ncRemaining), 2);
+            if ($toAllocate <= 0.01) {
+                throw new \Exception('Niente da abbinare: la fattura non ha residuo o la nota di credito è già stata usata.');
+            }
+
+            // Scala dalla fattura, scadenza per scadenza
+            $left = $toAllocate;
+            foreach ($invoicePayments as $payment) {
+                $res = max(0, (float) $payment->amount - (float) $payment->paid_amount);
+                if ($res <= 0.01 || $left <= 0.001) {
+                    continue;
+                }
+                $take = min($res, $left);
+                $left -= $take;
+
                 $payment->skipAutoStatus = true;
-                $payment->paid_amount = $payment->amount;
-                $payment->status = 'closed_credit_note';
-                $payment->paid_at = now();
+                $payment->paid_amount = round((float) $payment->paid_amount + $take, 2);
+                $settled = abs((float) $payment->amount - (float) $payment->paid_amount) <= 0.01;
+                $payment->status = $settled ? 'closed_credit_note' : 'partially_paid';
+                if ($settled) {
+                    $payment->paid_at = now();
+                }
                 $payment->save();
-            });
+            }
+
+            // Scala dalla nota di credito
+            $ncFullyUsed = ($ncRemaining - $toAllocate) <= 0.01;
+            $left = $toAllocate;
+            foreach ($ncPayments as $payment) {
+                $sign = (float) $payment->amount < 0 ? -1 : 1;
+                $res = max(0, abs((float) $payment->amount) - abs((float) $payment->paid_amount));
+                if ($res <= 0.01 || $left <= 0.001) {
+                    continue;
+                }
+                $take = min($res, $left);
+                $left -= $take;
+
+                $payment->skipAutoStatus = true;
+                $payment->paid_amount = round((float) $payment->paid_amount + $sign * $take, 2);
+                $settled = abs(abs((float) $payment->amount) - abs((float) $payment->paid_amount)) <= 0.01;
+                $payment->status = $settled ? 'closed_credit_note' : 'partially_paid';
+                if ($settled) {
+                    $payment->paid_at = now();
+                }
+                $payment->save();
+            }
+
+            if ($ncFullyUsed) {
+                $creditNote->update(['closes_invoice_id' => $invoice->id]);
+            }
 
             DB::commit();
 
             $this->closeCloseModal();
-            $this->dispatch('showSuccess', message: "Fattura {$invoice->n_invoice} chiusa con nota di credito {$creditNote->n_invoice}");
+            $this->dispatch('showSuccess', message: "Nota di credito {$creditNote->n_invoice} abbinata alla fattura {$invoice->n_invoice} per € " . number_format($toAllocate, 2, ',', '.'));
             $this->dispatch('refreshPayments');
         } catch (\Throwable $e) {
             DB::rollBack();
@@ -359,7 +424,7 @@ class InvoicePaymentsSentTable extends Component
             $this->dispatch('showError', message: 'Errore: ' . $e->getMessage());
         }
     }
-    
+
     public function getPaymentsProperty()
     {
         $query = InvoicePayment::where('payable_type', InvoiceSent::class)

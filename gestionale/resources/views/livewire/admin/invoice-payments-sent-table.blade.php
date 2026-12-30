@@ -404,7 +404,7 @@ use App\Models\InstallmentTransaction;
                 </button>
             </div>
             <p class="text-xs text-gray-500 mb-3">
-                Seleziona la nota di credito da collegare. Entrambe le scadenze verranno chiuse come saldate.
+                Seleziona la nota di credito dello stesso cliente da abbinare. Viene scalato il minore tra il residuo della fattura e l'importo della nota di credito: se la nota è inferiore, la fattura resta aperta per la differenza.
             </p>
             <input type="text"
                 wire:model.live.debounce.300ms="closeInvoiceSearch"
@@ -416,14 +416,14 @@ use App\Models\InstallmentTransaction;
                     <div wire:click="closeInvoiceWithCreditNote({{ $cn->id }})"
                          class="px-3 py-2 hover:bg-purple-50 cursor-pointer text-sm border-b border-gray-100 last:border-0">
                         <div class="font-medium text-gray-800">NC {{ $cn->n_invoice }}</div>
-                        <div class="text-xs text-gray-500">{{ number_format($cn->importo_totale, 2, ',', '.') }} €</div>
+                        <div class="text-xs text-gray-500">{{ $cn->data_invoice ? \Carbon\Carbon::parse($cn->data_invoice)->format('d/m/Y') : '' }} · {{ number_format(abs($cn->importo_totale), 2, ',', '.') }} €</div>
                     </div>
                 @empty
                     <div class="px-3 py-2 text-sm text-gray-400 text-center">
                         @if(strlen($closeInvoiceSearch) >= 1)
                             Nessuna nota di credito trovata
                         @else
-                            Digita almeno 2 caratteri
+                            Nessuna nota di credito disponibile per questo cliente
                         @endif
                     </div>
                 @endforelse

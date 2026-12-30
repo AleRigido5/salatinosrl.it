@@ -99,8 +99,28 @@ class CostCentersTable extends Component
             'valid' => 'valid'
         ];
         
-        $orderByField = $orderByMap[$this->sortField] ?? 'id';
+        $query = $this->buildQuery();
+        $query->orderBy($orderByMap[$this->sortField] ?? 'id', $this->sortDirection);
         
+        $results = $query->paginate($this->perPage);
+        
+        foreach ($results as $center) {
+            if ($center->table_references === 'ownership') {
+                $center->load('ownership');
+            } elseif ($center->table_references === 'entities') {
+                $center->load('entity');
+            }
+        }
+        
+        return $results;
+    }
+
+    /**
+     * Query con i filtri attivi (senza ordinamento né paginazione):
+     * usata sia dalla tabella sia dall'esportazione.
+     */
+    private function buildQuery()
+    {
         $query = CostCenter::query();
         
         if ($this->search) {
@@ -123,19 +143,143 @@ class CostCentersTable extends Component
             $query->where('valid', $this->statusFilter);
         }
         
-        $query->orderBy($orderByField, $this->sortDirection);
-        
-        $results = $query->paginate($this->perPage);
-        
-        foreach ($results as $center) {
-            if ($center->table_references === 'ownership') {
-                $center->load('ownership');
-            } elseif ($center->table_references === 'entities') {
-                $center->load('entity');
-            }
+        return $query;
+    }
+
+    // ==================== ESPORTAZIONE ====================
+
+    private function exportRows(): array
+    {
+        $orderByMap = [
+            'id' => 'id', 'nome' => 'Nome', 'contrada' => 'Contrada', 'localita' => 'Localita',
+            'coltura' => 'Coltura', 'superficie' => 'Superficie', 'costo_h' => 'CostoH',
+            'num_h' => 'NumH', 'competenza' => 'Competenza', 'valid' => 'valid',
+        ];
+
+        $centers = $this->buildQuery()
+            ->with(['ownership', 'entity'])
+            ->orderBy($orderByMap[$this->sortField] ?? 'id', $this->sortDirection)
+            ->get();
+
+        return $centers->map(function ($c) {
+            $isOwn = $c->table_references === 'ownership';
+            $rif = $isOwn
+                ? ($c->ownership->RagAbbrev ?? $c->ownership->Rag_Soc_intest ?? '')
+                : ($c->entity->ragione_sociale ?? trim(($c->entity->nome ?? '') . ' ' . ($c->entity->cognome ?? '')));
+
+            return [
+                'id' => $c->id,
+                'tipo' => $isOwn ? 'Proprietà' : 'Cliente/Fornitore',
+                'riferimento' => (string) $rif,
+                'nome' => (string) ($c->Nome ?? ''),
+                'contrada' => (string) ($c->Contrada ?? ''),
+                'localita' => (string) ($c->Localita ?? ''),
+                'foglio' => (string) ($c->Foglio ?? ''),
+                'particella' => (string) ($c->Particella ?? ''),
+                'coltura' => (string) ($c->Coltura ?? ''),
+                'superficie' => (float) ($c->Superficie ?? 0),
+                'costo_h' => (float) ($c->CostoH ?? 0),
+                'competenza' => (string) ($c->Competenza ?? ''),
+                'stato' => $c->valid ? 'Attivo' : 'Disattivo',
+            ];
+        })->all();
+    }
+
+    public function exportExcel()
+    {
+        if (!Auth::guard('admin')->user()->hasPermission('view_cost_centers')) {
+            abort(403, 'Non hai i permessi necessari.');
         }
-        
-        return $results;
+
+        $rows = $this->exportRows();
+
+        $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('Centri di costo');
+
+        $headers = ['ID', 'Tipo', 'Riferimento', 'Nome', 'Contrada', 'Località', 'Foglio', 'Particella', 'Coltura', 'Superficie (ha)', 'Costo/h', 'Competenza', 'Stato'];
+        foreach ($headers as $i => $h) {
+            $sheet->setCellValue([$i + 1, 1], $h);
+        }
+        $sheet->getStyle('A1:M1')->applyFromArray([
+            'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
+            'fill' => ['fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID, 'startColor' => ['rgb' => '65A30D']],
+        ]);
+
+        $r = 2;
+        foreach ($rows as $row) {
+            $vals = [$row['id'], $row['tipo'], $row['riferimento'], $row['nome'], $row['contrada'], $row['localita'],
+                     $row['foglio'], $row['particella'], $row['coltura'], $row['superficie'], $row['costo_h'], $row['competenza'], $row['stato']];
+            foreach ($vals as $i => $v) {
+                $sheet->setCellValue([$i + 1, $r], $v);
+            }
+            $r++;
+        }
+
+        $last = max($r - 1, 2);
+        $sheet->getStyle("J2:J{$last}")->getNumberFormat()->setFormatCode('#,##0.00');
+        $sheet->getStyle("K2:K{$last}")->getNumberFormat()->setFormatCode('#,##0.00');
+
+        foreach (['A' => 8, 'B' => 18, 'C' => 30, 'D' => 35, 'E' => 20, 'F' => 20, 'G' => 9, 'H' => 11, 'I' => 18, 'J' => 15, 'K' => 10, 'L' => 20, 'M' => 10] as $col => $w) {
+            $sheet->getColumnDimension($col)->setWidth($w);
+        }
+        $sheet->freezePane('A2');
+        $sheet->setAutoFilter("A1:M{$last}");
+
+        $filename = 'centri_di_costo_' . Carbon::now()->format('Y-m-d') . '.xlsx';
+
+        return response()->streamDownload(function () use ($spreadsheet) {
+            (new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet))->save('php://output');
+        }, $filename, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ]);
+    }
+
+    public function exportPdf()
+    {
+        if (!Auth::guard('admin')->user()->hasPermission('view_cost_centers')) {
+            abort(403, 'Non hai i permessi necessari.');
+        }
+
+        $rows = $this->exportRows();
+        $esc = fn($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
+        $num = fn($v) => number_format($v, 2, ',', '.');
+
+        $html = '<html><head><meta charset="utf-8"><style>
+            body{font-family:DejaVu Sans,sans-serif;font-size:7.5px;color:#111}
+            h1{font-size:14px;margin:0 0 2px}
+            .sub{color:#555;margin-bottom:8px}
+            table{width:100%;border-collapse:collapse}
+            th{background:#65a30d;color:#fff;text-align:left;padding:4px;font-size:7.5px}
+            td{padding:3px 4px;border-bottom:1px solid #ddd;vertical-align:top}
+            .r{text-align:right;white-space:nowrap}
+        </style></head><body>';
+        $html .= '<h1>Elenco Centri di Costo</h1>';
+        $html .= '<div class="sub">Generato il ' . Carbon::now()->format('d/m/Y H:i') . ' &middot; ' . count($rows) . ' centri di costo</div>';
+        $html .= '<table><thead><tr><th>ID</th><th>Tipo</th><th>Riferimento</th><th>Nome</th><th>Contrada</th><th>Località</th><th>Fg.</th><th>Part.</th><th>Coltura</th><th class="r">Sup. (ha)</th><th class="r">Costo/h</th><th>Competenza</th><th>Stato</th></tr></thead><tbody>';
+        foreach ($rows as $row) {
+            $html .= '<tr><td>' . $esc($row['id']) . '</td><td>' . $esc($row['tipo']) . '</td><td>' . $esc($row['riferimento'])
+                . '</td><td>' . $esc($row['nome']) . '</td><td>' . $esc($row['contrada']) . '</td><td>' . $esc($row['localita'])
+                . '</td><td>' . $esc($row['foglio']) . '</td><td>' . $esc($row['particella']) . '</td><td>' . $esc($row['coltura'])
+                . '</td><td class="r">' . $num($row['superficie']) . '</td><td class="r">' . $num($row['costo_h'])
+                . '</td><td>' . $esc($row['competenza']) . '</td><td>' . $esc($row['stato']) . '</td></tr>';
+        }
+        $html .= '</tbody></table></body></html>';
+
+        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadHTML($html)
+            ->setPaper('A4', 'landscape')
+            ->setOptions([
+                'defaultFont' => 'DejaVu Sans',
+                'isHtml5ParserEnabled' => true,
+                'isRemoteEnabled' => false,
+                'dpi' => 72,
+            ]);
+
+        $filename = 'centri_di_costo_' . Carbon::now()->format('Y-m-d') . '.pdf';
+
+        return response()->streamDownload(function () use ($pdf) {
+            echo $pdf->output();
+        }, $filename, ['Content-Type' => 'application/pdf']);
     }
     
     // ==================== SORTING ====================

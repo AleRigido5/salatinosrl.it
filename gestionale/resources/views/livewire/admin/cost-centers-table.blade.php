@@ -270,6 +270,23 @@
         </div>
     </div>
     
+    @if(auth()->guard('admin')->user()->hasPermission('view_cost_centers'))
+    <div class="flex gap-3 justify-end mt-5">
+        <button type="button" wire:click="exportPdf" wire:loading.attr="disabled" wire:target="exportPdf,exportExcel"
+            class="bg-red-600 hover:bg-red-700 text-white px-5 py-2.5 rounded-lg shadow-md flex items-center gap-2 font-medium transition-colors disabled:opacity-60"
+            title="Esporta l'elenco completo (con i filtri attuali, tutte le pagine)">
+            <i class="fas fa-file-pdf text-xl"></i>
+            <span>Esporta PDF</span>
+        </button>
+        <button type="button" wire:click="exportExcel" wire:loading.attr="disabled" wire:target="exportPdf,exportExcel"
+            class="bg-green-600 hover:bg-green-700 text-white px-5 py-2.5 rounded-lg shadow-md flex items-center gap-2 font-medium transition-colors disabled:opacity-60"
+            title="Esporta l'elenco completo (con i filtri attuali, tutte le pagine)">
+            <i class="fas fa-file-excel text-xl"></i>
+            <span>Esporta Excel</span>
+        </button>
+    </div>
+    @endif
+
     <!-- Paginazione -->
     @if($costCenters->hasPages())
     <div class="mt-6">
